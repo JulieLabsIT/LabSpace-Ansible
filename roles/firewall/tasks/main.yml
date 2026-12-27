@@ -1,0 +1,45 @@
+#SPDX-License-Identifier: MIT-0
+---
+
+# Le bloc entier est ignoré si firewall_manage vaut false.
+- name: Gérer le pare-feu UFW
+  when: firewall_manage
+  block:
+    - name: Installer le pare-feu
+      ansible.builtin.import_tasks: install.yml
+
+    - name: Vérifier la présence de la configuration UFW
+      ansible.builtin.stat:
+        path: /etc/default/ufw
+      register: firewall_config_file
+
+    - name: Configurer le pare-feu
+      when: firewall_config_file.stat.exists
+      environment:
+        # Stabiliser la langue des sorties comparées dans policy.yml.
+        LC_ALL: C
+      block:
+        - name: Lire la configuration UFW
+          ansible.builtin.command: cat /etc/default/ufw
+          register: firewall_defaults
+          changed_when: false
+          # Exécuter cette lecture même en simulation pour alimenter les conditions.
+          check_mode: false
+
+        - name: Vérifier la prise en charge IPv6
+          ansible.builtin.assert:
+            that:
+              - "'IPV6=yes' in firewall_defaults.stdout_lines"
+            fail_msg: "Le filtrage IPv6 doit être activé avant de poursuivre."
+
+        - name: Collecter l'état actuel du pare-feu
+          ansible.builtin.command: ufw status verbose
+          register: firewall_status
+          changed_when: false
+          check_mode: false
+
+        - name: Configurer les règles
+          ansible.builtin.import_tasks: rules.yml
+
+        - name: Configurer les politiques
+          ansible.builtin.import_tasks: policy.yml

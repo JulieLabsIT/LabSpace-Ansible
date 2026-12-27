@@ -1,0 +1,9 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Désactiver la gestion laisse les règles déjà installées en place.
+firewall_manage: false
+
+# Reprendre le port de connexion de l’inventaire ou utiliser 22 si absent.
+firewall_ssh_port: "{{ ansible_port | default(22) }}"
+# Chaque règle nécessite un port. Sans précision, elle accepte TCP depuis toute adresse.
+firewall_extra_rules: []

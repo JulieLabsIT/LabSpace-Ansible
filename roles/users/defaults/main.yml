@@ -1,0 +1,4 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Liste vide par défaut. Retirer un compte de la liste ne le supprime pas du VPS.
+users_accounts: []

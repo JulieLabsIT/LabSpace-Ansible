@@ -1,0 +1,49 @@
+---
+- name: Installer Chrony
+  ansible.builtin.apt:
+    name: chrony
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: "{{ common_apt_cache_valid_time }}"
+  register: common_chrony_install
+
+- name: Configurer Chrony
+  # En simulation, une installation prévue ne crée pas encore les fichiers de Chrony.
+  when: not (ansible_check_mode and common_chrony_install.changed)
+  block:
+    - name: Déployer le script de validation Chrony
+      ansible.builtin.copy:
+        src: validate-chrony.sh
+        dest: /usr/local/sbin/labspace-validate-chrony
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Désactiver les sources horaires DHCP
+      ansible.builtin.lineinfile:
+        path: /etc/chrony/chrony.conf
+        regexp: '^\s*#?\s*sourcedir\s+/run/chrony-dhcp\s*$'
+        line: '# sourcedir /run/chrony-dhcp'
+        backrefs: true
+        backup: true
+        # Avant remplacement, le script vérifie le fichier temporaire désigné par %s.
+        validate: '/usr/local/sbin/labspace-validate-chrony %s'
+      when: common_chrony_require_authentication
+      notify: Redémarrer Chrony
+
+    - name: Exiger l'authentification des sources NTP
+      ansible.builtin.lineinfile:
+        path: /etc/chrony/chrony.conf
+        regexp: '^\s*#?\s*authselectmode\s+'
+        line: 'authselectmode require'
+        backup: true
+        validate: '/usr/local/sbin/labspace-validate-chrony %s'
+      when: common_chrony_require_authentication
+      notify: Redémarrer Chrony
+
+    - name: Activer et démarrer Chrony
+      ansible.builtin.systemd_service:
+        name: chrony
+        enabled: true
+        state: started

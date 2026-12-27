@@ -1,0 +1,7 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Ce test modifie la machine locale. Utiliser une instance Ubuntu jetable.
+- hosts: localhost
+  remote_user: root
+  roles:
+    - updates

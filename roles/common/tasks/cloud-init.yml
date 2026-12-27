@@ -1,0 +1,19 @@
+---
+- name: Vérifier la présence de Cloud-init
+  ansible.builtin.stat:
+    path: /etc/cloud/cloud.cfg.d
+  register: common_cloud_init_config
+
+- name: Confier la gestion du hostname à Ansible
+  ansible.builtin.copy:
+    dest: /etc/cloud/cloud.cfg.d/99-labspace-hostname.cfg
+    # Le bloc littéral conserve les retours à la ligne dans le fichier distant.
+    content: |
+      preserve_hostname: true
+      manage_etc_hosts: false
+    owner: root
+    group: root
+    mode: '0644'
+  # Si le dossier est absent, stat ne fournit pas forcément isdir.
+  when: common_cloud_init_config.stat.isdir | default(false)
+  

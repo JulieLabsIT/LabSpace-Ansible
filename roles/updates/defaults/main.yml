@@ -1,0 +1,32 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Ces options peuvent être remplacées dans host_vars ou group_vars.
+
+# Le client Pro est installé même si le rattachement reste désactivé.
+updates_packages:
+  - unattended-upgrades
+  - needrestart
+  - ubuntu-pro-client
+
+# Intervalles en jours pour les index, les mises à jour et le nettoyage du cache APT.
+updates_package_lists_interval: 1
+updates_unattended_interval: 1
+updates_autoclean_interval: 7
+
+# Distinguer les anciens noyaux, les dépendances devenues inutiles pendant la mise à jour et toutes les dépendances inutilisées.
+updates_remove_unused_kernel_packages: true
+updates_remove_new_unused_dependencies: true
+updates_remove_unused_dependencies: false
+
+# Avec false, prévoir soi-même les redémarrages nécessaires.
+updates_automatic_reboot: false
+
+# Ce réglage commande uniquement les tâches de ubuntu_pro.yml.
+updates_ubuntu_pro_enabled: false
+
+# Le rôle active les services manquants et conserve les autres services déjà actifs.
+updates_ubuntu_pro_services:
+  - esm-infra
+  - esm-apps
+  - livepatch
+  

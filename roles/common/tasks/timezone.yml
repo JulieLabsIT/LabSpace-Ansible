@@ -1,0 +1,10 @@
+---
+- name: Configurer le fuseau horaire
+  community.general.timezone:
+    name: "{{ common_timezone }}"
+  # En cas de changement, le handler vérifiera si cron tourne grâce à service_facts.
+  notify: Actualiser cron
+
+- name: Collecter les informations sur les services
+  ansible.builtin.service_facts:
+  

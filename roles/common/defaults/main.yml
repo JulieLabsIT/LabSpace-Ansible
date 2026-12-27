@@ -1,0 +1,28 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Liste installée par APT. Une liste dans host_vars remplace celle-ci en entier.
+common_packages:
+  - ca-certificates
+  - curl
+  - rsync
+  - nano
+  - jq
+  - iproute2
+  - iputils-ping
+  - dnsutils
+
+# Durée de validité du cache APT en secondes.
+common_apt_cache_valid_time: 3600
+
+# Une chaîne vide laisse le nom actuel intact.
+common_hostname: ""
+common_hostname_fqdn: ""
+
+common_manage_cloud_init_hostname: false
+common_manage_hosts: false
+
+common_chrony_enabled: false
+# Vérifier la disponibilité de sources authentifiées avant activation.
+common_chrony_require_authentication: false
+
+common_timezone: ""

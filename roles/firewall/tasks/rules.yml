@@ -1,0 +1,19 @@
+---
+# Ouvrir SSH avant l’activation des politiques restrictives.
+- name: Autoriser préalablement l'accès SSH
+  community.general.ufw:
+    rule: allow
+    port: "{{ firewall_ssh_port | string }}"
+    proto: tcp
+    comment: "SSH Administration"
+
+- name: Autoriser les services supplémentaires
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port | string }}"
+    proto: "{{ item.proto | default('tcp') }}"
+    from_ip: "{{ item.from_ip | default('any') }}"
+    # omit laisse le module choisir son comportement si le commentaire manque.
+    comment: "{{ item.comment | default(omit) }}"
+  loop: "{{ firewall_extra_rules }}"
+  

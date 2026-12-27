@@ -1,0 +1,6 @@
+---
+# Alternative à requirements.yml pour installer la même version depuis Git.
+collections:
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: "14.1.0"

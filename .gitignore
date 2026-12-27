@@ -1,0 +1,19 @@
+# Inventaires privés
+inventories/*/hosts.yml
+inventories/*/host_vars/
+inventories/*/group_vars/
+
+# Ansible
+*.retry
+.ansible/
+
+# Python
+__pycache__/
+*.pyc
+
+# Secrets locaux
+.vault_pass
+.vault_password
+.env
+*.pem
+*.key

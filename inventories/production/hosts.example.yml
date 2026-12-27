@@ -1,0 +1,14 @@
+---
+all:
+  children:
+    # Le playbook configure.yml cible ce groupe.
+    vps:
+      hosts:
+        # Cet alias détermine le nom du fichier host_vars/vps01.yml.
+        vps01:
+          # Adresse de connexion SSH, indépendante du nom donné au VPS.
+          ansible_host: 192.0.2.10
+          # Ce compte doit déjà pouvoir se connecter et utiliser sudo.
+          ansible_user: admin
+          ansible_port: 22
+          ansible_python_interpreter: /usr/bin/python3

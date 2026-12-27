@@ -1,0 +1,7 @@
+#SPDX-License-Identifier: MIT-0
+---
+# La notification après validation demande une relecture de la configuration du service.
+- name: Recharger OpenSSH
+  ansible.builtin.systemd_service:
+    name: ssh.service
+    state: reloaded

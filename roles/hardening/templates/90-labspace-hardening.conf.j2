@@ -1,0 +1,8 @@
+# ============================================================
+# LabSpace - Kernel Hardening
+# Managed by Ansible
+# ============================================================
+
+{% for setting in hardening_sysctl_settings | dict2items | sort(attribute='key') %}
+{{ setting.key }} = {{ setting.value }}
+{% endfor %}

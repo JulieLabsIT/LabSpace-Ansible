@@ -1,0 +1,53 @@
+---
+- name: Collecter les paramètres actuels du noyau
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/sysctl
+      - -n
+      - "{{ item.key }}"
+  # dict2items transforme chaque paramètre en une paire key et value.
+  loop: "{{ hardening_sysctl_settings | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: hardening_sysctl_current
+  changed_when: false
+  check_mode: false
+
+- name: Déployer la configuration persistante
+  # Le fichier conserve les réglages au redémarrage. sysctl -w agit immédiatement.
+  ansible.builtin.template:
+    src: 90-labspace-hardening.conf.j2
+    dest: /etc/sysctl.d/90-labspace-hardening.conf
+    owner: root
+    group: root
+    mode: '0644'
+    backup: true
+
+- name: Simuler les modifications du noyau
+  ansible.builtin.debug:
+    msg: >-
+      {{ item.item.key }} :
+      {{ item.stdout | trim }} vers {{ item.item.value }}
+  # Chaque résultat contient la sortie stdout et la paire initiale dans item.item.
+  loop: "{{ hardening_sysctl_current.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - (item.stdout | trim) != (item.item.value | string)
+
+- name: Appliquer les paramètres non conformes
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/sysctl
+      - -w
+      - "{{ item.item.key }}={{ item.item.value }}"
+  loop: "{{ hardening_sysctl_current.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - (item.stdout | trim) != (item.item.value | string)
+    

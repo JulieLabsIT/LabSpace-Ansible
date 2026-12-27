@@ -1,0 +1,8 @@
+#SPDX-License-Identifier: MIT-0
+---
+
+# La condition de cet import s’applique à chaque tâche de durcissement.
+- name: Sécuriser OpenSSH
+  ansible.builtin.import_tasks: hardening.yml
+  when: ssh_hardening_enabled
+  

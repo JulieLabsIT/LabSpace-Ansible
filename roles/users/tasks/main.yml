@@ -1,0 +1,13 @@
+#SPDX-License-Identifier: MIT-0
+---
+
+# Créer les comptes avant de rechercher leurs répertoires personnels.
+- name: Configurer les comptes utilisateurs
+  ansible.builtin.import_tasks: accounts.yml
+  tags:
+    - accounts
+
+- name: Configurer les clés publiques SSH
+  ansible.builtin.import_tasks: ssh-keys.yml
+  tags:
+    - ssh_keys

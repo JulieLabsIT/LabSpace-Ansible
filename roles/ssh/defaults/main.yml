@@ -1,0 +1,11 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Tester la connexion par clé avant activation.
+ssh_hardening_enabled: false
+
+# Liste obligatoire si le durcissement est activé. Elle alimente AllowUsers.
+ssh_allowed_users: []
+ssh_max_auth_tries: 3
+ssh_login_grace_time: 30
+ssh_allow_tcp_forwarding: true
+ssh_x11_forwarding: false

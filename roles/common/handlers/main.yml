@@ -1,0 +1,16 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Plusieurs notifications du même handler déclenchent un seul redémarrage par hôte et par phase.
+- name: Redémarrer Chrony
+  ansible.builtin.systemd_service:
+    name: chrony
+    state: restarted
+
+- name: Redémarrer cron si actif
+  ansible.builtin.service:
+    name: cron
+    state: restarted
+  when:
+    - "'cron.service' in ansible_facts['services']"
+    - ansible_facts['services']['cron.service']['state'] == 'running'
+  listen: Actualiser cron

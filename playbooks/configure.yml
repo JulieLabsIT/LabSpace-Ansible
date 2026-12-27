@@ -1,0 +1,31 @@
+---
+- name: LabSpace - Configuration des VPS
+  # La cible effective est l’intersection du groupe vps et de la sélection --limit.
+  hosts: vps
+  # Les rôles utilisent ces informations, notamment la famille du système.
+  gather_facts: true
+  # Utiliser sudo par défaut pour les opérations système.
+  become: true
+
+  # Exécuter les rôles dans cet ordre. Chaque tag permet de cibler un rôle.
+  roles:
+    - role: common
+      tags:
+        - common
+    # Préparer les comptes et leurs clés avant de restreindre les connexions SSH.
+    - role: users
+      tags:
+        - users
+    - role: ssh
+      tags:
+        - ssh
+    - role: firewall
+      tags:
+        - firewall
+    - role: hardening
+      tags:
+        - hardening
+    # Configurer APT sur tout le groupe. Seule la partie Ubuntu Pro est facultative.
+    - role: updates
+      tags:
+        - updates

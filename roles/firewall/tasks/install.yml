@@ -1,0 +1,10 @@
+---
+- name: Installer UFW
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+    install_recommends: false
+    update_cache: true
+    # Rafraîchir l’index APT si le cache date de plus d’une heure.
+    cache_valid_time: 3600
+    

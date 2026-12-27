@@ -1,0 +1,32 @@
+---
+- name: LabSpace - Prévalidation des serveurs
+  # Sans --limit, ce contrôle vise tous les hôtes de l’inventaire.
+  hosts: all
+  gather_facts: true
+  become: false
+
+  tasks:
+    - name: Vérifier la connexion Ansible
+      # Teste la connexion et Python sur la cible sans envoyer de paquet ICMP.
+      ansible.builtin.ping:
+
+    - name: Vérifier les privilèges administrateur
+      # Seule cette tâche demande sudo.
+      become: true
+      ansible.builtin.command: id -u
+      # Conserver le résultat de la commande pour vérifier sa sortie standard.
+      register: root_check
+      # Cette lecture ne modifie rien. L’identifiant attendu pour root est 0.
+      changed_when: false
+      failed_when: root_check.stdout != "0"
+
+    - name: Afficher les informations système
+      ansible.builtin.debug:
+        # Afficher l’alias de l’inventaire et les faits collectés au début du play.
+        msg:
+          - "Hôte : {{ inventory_hostname }}"
+          - "OS : {{ ansible_facts['distribution'] }}"
+          - "Version : {{ ansible_facts['distribution_version'] }}"
+          - "Architecture : {{ ansible_facts['architecture'] }}"
+          - "Noyau : {{ ansible_facts['kernel'] }}"
+          - "Python : {{ ansible_facts['python_version'] }}"

@@ -1,0 +1,21 @@
+# ============================================================
+# LabSpace - SSH Hardening
+# Managed by Ansible
+# ============================================================
+
+PermitRootLogin no
+
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+
+MaxAuthTries {{ ssh_max_auth_tries }}
+LoginGraceTime {{ ssh_login_grace_time }}
+
+UsePAM yes
+
+X11Forwarding {{ ssh_x11_forwarding | ternary('yes', 'no') }}
+AllowTcpForwarding {{ ssh_allow_tcp_forwarding | ternary('yes', 'no') }}
+
+AllowUsers {{ ssh_allowed_users | join(' ') }}

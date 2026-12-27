@@ -1,0 +1,21 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Active la gestion d’AppArmor et des paramètres sysctl.
+hardening_enabled: false
+
+hardening_sysctl_defaults:
+  kernel.dmesg_restrict: 1
+  kernel.kptr_restrict: 1
+  kernel.randomize_va_space: 2
+  kernel.yama.ptrace_scope: 1
+  fs.protected_hardlinks: 1
+  fs.protected_symlinks: 1
+  fs.protected_fifos: 1
+  fs.protected_regular: 2
+
+hardening_sysctl_overrides: {}
+
+# combine fusionne les dictionnaires en donnant priorité aux valeurs de droite.
+hardening_sysctl_settings: >-
+  {{ hardening_sysctl_defaults | combine(hardening_sysctl_overrides) }}
+  

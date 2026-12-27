@@ -1,0 +1,14 @@
+---
+- name: Configurer les comptes utilisateurs
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    shell: "{{ item.shell | default('/bin/bash') }}"
+    groups: "{{ item.groups | default([]) }}"
+    # Conserver les groupes existants lors de l’ajout de nouveaux groupes.
+    append: true
+    create_home: true
+    state: present
+  # À chaque passage, item représente un compte de la liste.
+  loop: "{{ users_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"

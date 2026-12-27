@@ -1,0 +1,63 @@
+---
+- name: Vérifier le répertoire SSH
+  ansible.builtin.stat:
+    path: "{{ ssh_account_home }}/.ssh"
+    follow: false
+  register: ssh_directory
+
+- name: Sécuriser le répertoire SSH
+  ansible.builtin.file:
+    path: "{{ ssh_account_home }}/.ssh"
+    state: directory
+    owner: "{{ ssh_account.name }}"
+    group: "{{ ssh_account_group }}"
+    mode: '0700'
+    follow: false
+
+- name: Configurer le fichier authorized_keys
+  # En simulation, le dossier prévu peut ne pas encore exister.
+  when: not ansible_check_mode or ssh_directory.stat.exists
+  block:
+    - name: Vérifier le fichier authorized_keys
+      ansible.builtin.stat:
+        path: "{{ ssh_account_home }}/.ssh/authorized_keys"
+        follow: false
+      register: ssh_authorized_keys
+
+    - name: Vérifier que authorized_keys est un fichier ordinaire
+      ansible.builtin.assert:
+        that:
+          - not ssh_authorized_keys.stat.exists or ssh_authorized_keys.stat.isreg | default(false)
+
+    - name: Lire les clés déjà autorisées
+      # Lire le fichier distant en base64 pour comparer les clés existantes.
+      ansible.builtin.slurp:
+        src: "{{ ssh_account_home }}/.ssh/authorized_keys"
+      register: ssh_existing_keys
+      when: ssh_authorized_keys.stat.exists
+
+    - name: Ajouter les clés publiques manquantes
+      ansible.builtin.lineinfile:
+        path: "{{ ssh_account_home }}/.ssh/authorized_keys"
+        line: "{{ item }}"
+        state: present
+        create: true
+        owner: "{{ ssh_account.name }}"
+        group: "{{ ssh_account_group }}"
+        mode: '0600'
+        backup: true
+      loop: "{{ ssh_account.ssh_keys }}"
+      loop_control:
+        label: "{{ ssh_account.name }}"
+      # Comparer le deuxième champ de la clé pour ignorer son commentaire.
+      when: item.split()[1] not in (ssh_existing_keys.content | default('') | b64decode)
+
+    - name: Sécuriser les permissions des clés autorisées
+      ansible.builtin.file:
+        path: "{{ ssh_account_home }}/.ssh/authorized_keys"
+        state: file
+        owner: "{{ ssh_account.name }}"
+        group: "{{ ssh_account_group }}"
+        mode: '0600'
+      when: not ansible_check_mode or ssh_authorized_keys.stat.exists
+      

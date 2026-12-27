@@ -1,0 +1,7 @@
+---
+- name: Configurer le nom de la machine
+  ansible.builtin.hostname:
+    name: "{{ common_hostname }}"
+  # Ignorer cette tâche tant que le nom reste vide.
+  when: common_hostname | length > 0
+  

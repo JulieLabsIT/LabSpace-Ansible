@@ -1,0 +1,26 @@
+---
+- name: Collecter les informations des comptes
+  ansible.builtin.getent:
+    database: passwd
+
+- name: Configurer les clés SSH des comptes
+  ansible.builtin.include_tasks:
+    file: authorized-keys.yml
+    # Transmettre aussi les tags aux tâches chargées dynamiquement.
+    apply:
+      tags:
+        - users
+        - ssh_keys
+  loop: "{{ users_accounts }}"
+  loop_control:
+    # Réserver item à la boucle interne sur les clés.
+    loop_var: ssh_account
+    label: "{{ ssh_account.name }}"
+  # Dans getent_passwd, les indices 4 et 2 donnent le répertoire personnel et le GID.
+  vars:
+    ssh_account_home: "{{ ansible_facts.getent_passwd[ssh_account.name][4] }}"
+    ssh_account_group: "{{ ansible_facts.getent_passwd[ssh_account.name][2] }}"
+  when:
+    - ssh_account.ssh_keys | default([]) | length > 0
+    - not ansible_check_mode or ssh_account.name in ansible_facts.getent_passwd
+    

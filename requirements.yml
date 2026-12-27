@@ -1,0 +1,7 @@
+---
+# Installer cette collection depuis Galaxy pour les modules timezone et ufw.
+collections:
+  - name: community.general
+    version: "14.1.0"
+
+roles: []

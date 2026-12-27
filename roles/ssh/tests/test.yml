@@ -1,0 +1,7 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Ce test exécute le rôle sur localhost. Utiliser un environnement jetable.
+- hosts: localhost
+  remote_user: root
+  roles:
+    - ssh

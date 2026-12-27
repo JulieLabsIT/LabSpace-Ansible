@@ -1,0 +1,16 @@
+#SPDX-License-Identifier: MIT-0
+---
+
+# Les deux imports partagent le même interrupteur mais ont des tags distincts.
+- name: Durcir AppArmor
+  ansible.builtin.import_tasks: apparmor.yml
+  when: hardening_enabled
+  tags:
+    - apparmor
+
+- name: Durcir les paramètres du noyau
+  ansible.builtin.import_tasks: sysctl.yml
+  when: hardening_enabled
+  tags:
+    - sysctl
+    

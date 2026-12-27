@@ -1,0 +1,16 @@
+// {{ ansible_managed }}
+//
+// LabSpace - Automatic updates
+
+// Configuration périodique
+APT::Periodic::Update-Package-Lists "{{ updates_package_lists_interval }}";
+APT::Periodic::Unattended-Upgrade "{{ updates_unattended_interval }}";
+APT::Periodic::AutocleanInterval "{{ updates_autoclean_interval }}";
+
+// Maintenance des paquets
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "{{ updates_remove_unused_kernel_packages | bool | lower }}";
+Unattended-Upgrade::Remove-New-Unused-Dependencies "{{ updates_remove_new_unused_dependencies | bool | lower }}";
+Unattended-Upgrade::Remove-Unused-Dependencies "{{ updates_remove_unused_dependencies | bool | lower }}";
+
+// Gestion des redémarrages
+Unattended-Upgrade::Automatic-Reboot "{{ updates_automatic_reboot | bool | lower }}";

@@ -1,0 +1,37 @@
+---
+- name: Configurer les politiques par défaut
+  community.general.ufw:
+    policy: "{{ item.policy }}"
+    direction: "{{ item.direction }}"
+  # Comparer chaque direction à sa ligne de configuration dans /etc/default/ufw.
+  loop:
+    - direction: incoming
+      policy: deny
+      config_line: 'DEFAULT_INPUT_POLICY="DROP"'
+
+    - direction: outgoing
+      policy: allow
+      config_line: 'DEFAULT_OUTPUT_POLICY="ACCEPT"'
+
+    - direction: routed
+      policy: deny
+      config_line: 'DEFAULT_FORWARD_POLICY="DROP"'
+  loop_control:
+    label: "{{ item.direction }}"
+  when: item.config_line not in firewall_defaults.stdout_lines
+
+- name: Configurer la journalisation UFW
+  community.general.ufw:
+    logging: low
+  when: "'Logging: on (low)' not in firewall_status.stdout_lines"
+
+- name: Activer le pare-feu si nécessaire
+  community.general.ufw:
+    state: enabled
+  when: "'Status: active' not in firewall_status.stdout_lines"
+
+- name: Garantir l'activation au démarrage
+  ansible.builtin.systemd_service:
+    name: ufw.service
+    # Assurer le démarrage automatique en plus de l’activation immédiate.
+    enabled: true

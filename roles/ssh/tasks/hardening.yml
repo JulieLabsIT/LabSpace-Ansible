@@ -1,0 +1,87 @@
+---
+# Vérifier la liste des comptes avant de désactiver les connexions par mot de passe.
+- name: Vérifier que le compte Ansible reste autorisé
+  ansible.builtin.assert:
+    that:
+      - ssh_allowed_users | length > 0
+      - ansible_user is defined
+      - ansible_user != 'root'
+      - ansible_user in ssh_allowed_users
+    fail_msg: "La configuration SSH pourrait bloquer le compte Ansible."
+
+- name: Vérifier la configuration SSH actuelle
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+  check_mode: false
+
+- name: Déployer et valider la configuration SSH
+  block:
+    - name: Déployer la configuration LabSpace
+      ansible.builtin.template:
+        src: 00-labspace.conf.j2
+        dest: /etc/ssh/sshd_config.d/00-labspace.conf
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+        # Tester le fragment temporaire avant de le copier. Les contrôles suivants portent sur l’ensemble.
+        validate: '/usr/sbin/sshd -t -f %s'
+      register: ssh_config_result
+
+    - name: Valider la configuration SSH complète
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Collecter la configuration SSH effective
+      ansible.builtin.command: /usr/sbin/sshd -T
+      register: ssh_effective_config
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Vérifier les paramètres de sécurité effectifs
+      ansible.builtin.assert:
+        that:
+          - "'permitrootlogin no' in ssh_effective_config.stdout_lines"
+          - "'passwordauthentication no' in ssh_effective_config.stdout_lines"
+          - "'pubkeyauthentication yes' in ssh_effective_config.stdout_lines"
+          - "'kbdinteractiveauthentication no' in ssh_effective_config.stdout_lines"
+          - ansible_user in (ssh_effective_config.stdout | regex_findall('(?m)^allowusers (.+)$') | join(' ')).split()
+        fail_msg: "La configuration SSH effective ne respecte pas notre politique."
+      when: not ansible_check_mode
+      
+    - name: Notifier le rechargement après validation
+      ansible.builtin.debug:
+        msg: "La configuration SSH a été validée."
+      # Transmettre au handler uniquement les changements validés.
+      changed_when: ssh_config_result.changed
+      when: not ansible_check_mode
+      notify: Recharger OpenSSH
+
+  # En cas d’échec du bloc, restaurer le fragment précédent ou retirer celui qui vient d’être créé.
+  rescue:
+    - name: Restaurer la configuration précédente
+      ansible.builtin.copy:
+        src: "{{ ssh_config_result.backup_file }}"
+        dest: /etc/ssh/sshd_config.d/00-labspace.conf
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0644'
+      when:
+        - not ansible_check_mode
+        - ssh_config_result.changed | default(false)
+        - ssh_config_result.backup_file is defined
+
+    - name: Retirer le nouveau fichier si aucune sauvegarde n'existe
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/00-labspace.conf
+        state: absent
+      when:
+        - not ansible_check_mode
+        - ssh_config_result.changed | default(false)
+        - ssh_config_result.backup_file is not defined
+
+    - name: Interrompre la configuration SSH
+      ansible.builtin.fail:
+        msg: "Échec de la configuration SSH. Aucun rechargement demandé."

@@ -1,0 +1,49 @@
+#SPDX-License-Identifier: MIT-0
+---
+
+# Les tâches importées héritent des tags et des conditions de chaque import.
+- name: Vérifier la compatibilité du système
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: "Ce rôle nécessite un système de la famille Debian."
+  tags:
+    - always
+
+- name: Configurer les paquets essentiels
+  ansible.builtin.import_tasks: packages.yml
+  tags:
+    - packages
+
+- name: Configurer Cloud-init
+  ansible.builtin.import_tasks: cloud-init.yml
+  when: common_manage_cloud_init_hostname
+  tags:
+    - hostname
+    - cloud-init
+
+- name: Configurer le hostname
+  ansible.builtin.import_tasks: hostname.yml
+  tags:
+    - hostname
+
+- name: Configurer la résolution locale
+  ansible.builtin.import_tasks: hosts.yml
+  when: common_manage_hosts
+  tags:
+    - hostname
+    - hosts
+
+- name: Configurer le fuseau horaire
+  ansible.builtin.import_tasks: timezone.yml
+  when: common_timezone | length > 0
+  tags:
+    - timezone
+    
+- name: Configurer la synchronisation horaire
+  ansible.builtin.import_tasks: ntp.yml
+  when: common_chrony_enabled
+  tags:
+    - ntp
+    - chrony
+    

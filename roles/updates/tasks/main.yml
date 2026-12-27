@@ -1,0 +1,35 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Le tag updates du playbook couvre tout ce fichier, y compris les tâches importées.
+
+- name: Installer les outils de mise à jour et de maintenance
+  ansible.builtin.apt:
+    name: "{{ updates_packages }}"
+    state: present
+    # Réutiliser le cache APT pendant une heure.
+    cache_valid_time: 3600
+
+# Le modèle Jinja traduit les variables du rôle en directives lues par APT.
+- name: Déployer la politique de mise à jour LabSpace
+  ansible.builtin.template:
+    src: 90-labspace-updates.conf.j2
+    dest: /etc/apt/apt.conf.d/90-labspace-updates.conf
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Activer les timers de maintenance APT
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  # Démarrer chaque minuteur maintenant et le réactiver aux prochains démarrages.
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+
+- name: Configurer Ubuntu Pro
+  ansible.builtin.import_tasks: ubuntu_pro.yml
+  # Chaque tâche importée hérite de cette condition. Le filtre bool convertit la valeur en booléen.
+  when: updates_ubuntu_pro_enabled | bool
+  

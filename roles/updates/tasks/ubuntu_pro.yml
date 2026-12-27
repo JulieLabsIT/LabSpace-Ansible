@@ -1,0 +1,139 @@
+---
+- name: Vérifier la présence du client Ubuntu Pro
+  ansible.builtin.stat:
+    path: /usr/bin/pro
+  register: updates_pro_client
+
+# En simulation, APT peut annoncer une installation sans créer /usr/bin/pro.
+- name: Vérifier la disponibilité du client
+  ansible.builtin.assert:
+    that:
+      - ansible_check_mode or updates_pro_client.stat.exists
+    fail_msg: "Le client Ubuntu Pro est introuvable."
+
+- name: Collecter l'état du rattachement Ubuntu Pro
+  ansible.builtin.command:
+    argv:
+      - pro
+      - api
+      - u.pro.status.is_attached.v1
+  register: updates_pro_status
+  changed_when: false
+  # Lire aussi le statut en simulation si le client est déjà installé.
+  check_mode: false
+  when: updates_pro_client.stat.exists
+
+# from_json décode la sortie du client. Si la lecture a été ignorée, supposer le VPS non rattaché.
+- name: Déterminer si la machine est rattachée
+  ansible.builtin.set_fact:
+    updates_pro_attached: >-
+      {{
+        (updates_pro_status.stdout | from_json).data.attributes.is_attached
+        if not (updates_pro_status.skipped | default(false))
+        else false
+      }}
+
+# Un contrat invalide interrompt le rôle avant toute tentative de nouveau rattachement.
+- name: Vérifier la validité du contrat existant
+  ansible.builtin.assert:
+    that:
+      - (updates_pro_status.stdout | from_json).data.attributes.is_attached_and_contract_valid
+    fail_msg: "La machine est rattachée, mais son contrat Ubuntu Pro est invalide."
+  when: updates_pro_attached | bool
+
+- name: Vérifier la présence du jeton Ubuntu Pro
+  ansible.builtin.assert:
+    that:
+      - vault_updates_ubuntu_pro_token | default('') | string | length > 0
+    fail_msg: "Le jeton Ubuntu Pro est absent."
+  # Masquer le résultat du contrôle qui manipule le secret, y compris en cas d’échec.
+  no_log: true
+  when: not (updates_pro_attached | bool)
+
+# En mode --check, annoncer le changement sans appeler l’API de rattachement.
+- name: Simuler le rattachement Ubuntu Pro
+  ansible.builtin.debug:
+    msg: "La machine sera rattachée à Ubuntu Pro."
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - not (updates_pro_attached | bool)
+
+- name: Rattacher la machine à Ubuntu Pro
+  ansible.builtin.command:
+    argv:
+      - pro
+      - api
+      - u.pro.attach.token.full_token_attach.v1
+      - --data
+      - "-"
+    # Envoyer le jeton en JSON sur l’entrée standard et garder la main sur le choix des services.
+    stdin: >-
+      {{
+        {
+          'token': vault_updates_ubuntu_pro_token | string,
+          'auto_enable_services': false
+        } | to_json
+      }}
+  register: updates_pro_attach_result
+  no_log: true
+  changed_when: true
+  # Vérifier à la fois le code de retour de la commande et le résultat annoncé par l’API.
+  failed_when: >-
+    updates_pro_attach_result.rc != 0 or
+    (updates_pro_attach_result.stdout | from_json).result != 'success'
+  when:
+    - not ansible_check_mode
+    - not (updates_pro_attached | bool)
+
+- name: Collecter les services Ubuntu Pro activés
+  ansible.builtin.command:
+    argv:
+      - pro
+      - api
+      - u.pro.status.enabled_services.v1
+  register: updates_pro_services_status
+  changed_when: false
+  check_mode: false
+  when: updates_pro_client.stat.exists
+
+# Extraire les noms avec map puis matérialiser la liste pour les tests d’appartenance.
+- name: Déterminer la liste des services actifs
+  ansible.builtin.set_fact:
+    updates_pro_active_services: >-
+      {{
+        (updates_pro_services_status.stdout | from_json)
+        .data.attributes.enabled_services
+        | map(attribute='name') | list
+        if not (updates_pro_services_status.skipped | default(false))
+        else []
+      }}
+
+- name: Simuler l'activation des services Ubuntu Pro
+  ansible.builtin.debug:
+    msg: "Le service {{ item }} sera activé."
+  loop: "{{ updates_ubuntu_pro_services }}"
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - item not in updates_pro_active_services
+
+# Pour chaque service demandé, ignorer ceux déjà actifs et toute exécution en simulation.
+- name: Activer les services Ubuntu Pro manquants
+  ansible.builtin.command:
+    argv:
+      - pro
+      - api
+      - u.pro.services.enable.v1
+      - --args
+      - "service={{ item }}"
+  loop: "{{ updates_ubuntu_pro_services }}"
+  register: updates_pro_enable_result
+  changed_when: true
+  failed_when: >-
+    updates_pro_enable_result.rc != 0 or
+    (updates_pro_enable_result.stdout | from_json).result != 'success'
+  when:
+    - not ansible_check_mode
+    - item not in updates_pro_active_services
+    
