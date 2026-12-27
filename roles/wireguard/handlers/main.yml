@@ -1,0 +1,4 @@
+#SPDX-License-Identifier: MIT-0
+# Aucun handler différé. La tâche systemd décide directement si le tunnel doit redémarrer.
+---
+

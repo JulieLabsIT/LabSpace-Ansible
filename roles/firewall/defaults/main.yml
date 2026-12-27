@@ -5,5 +5,12 @@ firewall_manage: false
 
 # Reprendre le port de connexion de l’inventaire ou utiliser 22 si absent.
 firewall_ssh_port: "{{ ansible_port | default(22) }}"
+# Filtrer SSH par adresse source du client et adresse de destination sur le serveur.
+firewall_ssh_from_ip: "any"
+firewall_ssh_to_ip: "any"
+firewall_ssh_comment: "SSH Administration"
+
 # Chaque règle nécessite un port. Sans précision, elle accepte TCP depuis toute adresse.
 firewall_extra_rules: []
+# Flux traversant la passerelle. Chaque entrée précise les deux interfaces, les adresses et le port.
+firewall_routed_rules: []

@@ -1,0 +1,12 @@
+---
+# Autoriser le noyau à relayer les paquets IPv4. UFW filtre séparément les flux autorisés.
+- name: Activer le transfert IPv4
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: '1'
+    state: present
+    # Appliquer la valeur au noyau actif et la conserver dans le fichier dédié.
+    sysctl_set: true
+    sysctl_file: /etc/sysctl.d/91-labspace-wireguard-forward.conf
+    reload: true
+    

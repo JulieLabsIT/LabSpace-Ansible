@@ -1,11 +1,13 @@
 ---
-# Ouvrir SSH avant l’activation des politiques restrictives.
+# Autoriser la connexion d’administration avant d’appliquer la politique par défaut.
 - name: Autoriser préalablement l'accès SSH
   community.general.ufw:
     rule: allow
     port: "{{ firewall_ssh_port | string }}"
     proto: tcp
-    comment: "SSH Administration"
+    from_ip: "{{ firewall_ssh_from_ip }}"
+    to_ip: "{{ firewall_ssh_to_ip }}"
+    comment: "{{ firewall_ssh_comment }}"
 
 - name: Autoriser les services supplémentaires
   community.general.ufw:
@@ -13,7 +15,22 @@
     port: "{{ item.port | string }}"
     proto: "{{ item.proto | default('tcp') }}"
     from_ip: "{{ item.from_ip | default('any') }}"
-    # omit laisse le module choisir son comportement si le commentaire manque.
+    # Sans destination précise, la règle vaut pour toutes les adresses locales.
+    to_ip: "{{ item.to_ip | default('any') }}"
+    # omit évite de transmettre le paramètre au module si la clé manque.
     comment: "{{ item.comment | default(omit) }}"
   loop: "{{ firewall_extra_rules }}"
-  
+
+- name: Autoriser les flux routés
+  community.general.ufw:
+    rule: allow
+    # Ce trafic traverse la machine entre deux interfaces. Le noyau doit aussi autoriser le transfert.
+    route: true
+    interface_in: "{{ item.interface_in }}"
+    interface_out: "{{ item.interface_out }}"
+    from_ip: "{{ item.from_ip }}"
+    to_ip: "{{ item.to_ip }}"
+    port: "{{ item.port | string }}"
+    proto: "{{ item.proto | default('tcp') }}"
+    comment: "{{ item.comment | default(omit) }}"
+  loop: "{{ firewall_routed_rules }}"

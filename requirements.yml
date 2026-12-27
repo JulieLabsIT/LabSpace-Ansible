@@ -1,5 +1,6 @@
 ---
 # Installer cette collection depuis Galaxy pour les modules timezone et ufw.
+# Pour le playbook WireGuard, installer aussi ansible.posix depuis requirements-git.yml ou Galaxy.
 collections:
   - name: community.general
     version: "14.1.0"

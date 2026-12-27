@@ -1,0 +1,17 @@
+---
+- name: LabSpace - Configuration du réseau privé
+  # Ce groupe réunit les deux extrémités du tunnel, même si une seule appartient au groupe vps.
+  hosts: wireguard
+  become: true
+  gather_facts: true
+
+  roles:
+    # Le tag wireguard inclut aussi le pare-feu afin de préparer les accès avant le tunnel.
+    - role: firewall
+      tags:
+        - firewall
+        - wireguard
+
+    - role: wireguard
+      tags:
+        - wireguard

@@ -1,0 +1,7 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Ce test cible la machine locale et nécessite des variables WireGuard. Utiliser une machine jetable.
+- hosts: localhost
+  remote_user: root
+  roles:
+    - roles/wireguard

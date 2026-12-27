@@ -1,0 +1,16 @@
+---
+# Les outils fournissent notamment wg pour vérifier les clés et wg-quick pour gérer le tunnel.
+wireguard_packages:
+  - wireguard-tools
+
+# Ce nom détermine le fichier de configuration et l’instance systemd wg-quick.
+wireguard_interface: wg0
+
+# Seuls les hôtes désignés disposent d'un port fixe.
+wireguard_listen_port: null
+
+# Déclarer au moins un pair dans host_vars avec public_key et une liste allowed_ips.
+wireguard_peers: []
+
+# Activer le transfert IPv4 uniquement sur les hôtes qui relaient le trafic.
+wireguard_gateway_enabled: false

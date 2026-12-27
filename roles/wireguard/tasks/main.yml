@@ -1,0 +1,103 @@
+#SPDX-License-Identifier: MIT-0
+---
+
+
+- name: Installer les outils WireGuard
+  ansible.builtin.apt:
+    name: "{{ wireguard_packages }}"
+    state: present
+    cache_valid_time: 3600
+
+
+# Une liste de pairs vide est définie par défaut mais ne suffit pas pour établir le tunnel.
+- name: Vérifier les variables publiques WireGuard
+  ansible.builtin.assert:
+    that:
+      - wireguard_address is defined
+      - wireguard_public_key is defined
+      - wireguard_peers is defined
+      - wireguard_peers | length > 0
+
+- name: Vérifier la déclaration de la clé privée
+  ansible.builtin.assert:
+    that:
+      - vault_wireguard_private_key is defined
+    fail_msg: "La variable Vault de la clé privée est absente."
+
+# Ce contrôle de format précède la vérification de la paire par wg.
+- name: Vérifier la longueur de la clé privée
+  ansible.builtin.assert:
+    that:
+      - vault_wireguard_private_key | string | trim | length == 44
+  no_log: true
+
+
+# En simulation, une installation annoncée par APT ne crée pas encore le binaire.
+- name: Vérifier la disponibilité de WireGuard
+  ansible.builtin.stat:
+    path: /usr/bin/wg
+  register: wireguard_tools
+
+- name: Calculer la clé publique correspondante
+  ansible.builtin.command:
+    argv:
+      - wg
+      - pubkey
+    # Fournir la clé privée sur l’entrée standard pour la garder hors des arguments de la commande.
+    stdin: "{{ vault_wireguard_private_key }}"
+  register: wireguard_derived_key
+  changed_when: false
+  # Calculer aussi la clé publique en simulation si wg est déjà disponible.
+  check_mode: false
+  no_log: true
+  when: wireguard_tools.stat.exists
+
+- name: Vérifier la cohérence de la paire de clés
+  ansible.builtin.assert:
+    that:
+      - (wireguard_derived_key.stdout | trim) == (wireguard_public_key | trim)
+    fail_msg: "La clé publique WireGuard ne correspond pas à la clé privée."
+  when: wireguard_tools.stat.exists
+
+- name: Sécuriser le répertoire WireGuard
+  ansible.builtin.file:
+    path: /etc/wireguard
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+# Vérifier le dossier sur disque car --check peut avoir seulement simulé sa création.
+- name: Vérifier la présence du répertoire WireGuard
+  ansible.builtin.stat:
+    path: /etc/wireguard
+  register: wireguard_config_directory
+
+- name: Déployer la configuration WireGuard
+  ansible.builtin.template:
+    src: wireguard.conf.j2
+    dest: "/etc/wireguard/{{ wireguard_interface }}.conf"
+    owner: root
+    group: root
+    mode: '0600'
+  register: wireguard_configuration
+  no_log: true
+  # Le fichier contient la clé privée. Masquer son contenu même avec --diff.
+  diff: false
+  when: wireguard_config_directory.stat.exists
+
+- name: Activer et démarrer WireGuard
+  ansible.builtin.systemd_service:
+    name: "wg-quick@{{ wireguard_interface }}.service"
+    enabled: true
+    # Redémarrer si le fichier change, sinon garantir que le service est démarré.
+    state: "{{ 'restarted' if wireguard_configuration.changed else 'started' }}"
+  when:
+    - wireguard_tools.stat.exists
+    - wireguard_config_directory.stat.exists
+
+# L’import hérite de la condition ci-dessous et laisse les autres pairs inchangés.
+- name: Configurer la passerelle WireGuard
+  ansible.builtin.import_tasks: gateway.yml
+  when: wireguard_gateway_enabled | bool
+  

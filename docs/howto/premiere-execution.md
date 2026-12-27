@@ -9,7 +9,7 @@ ansible --version
 ansible-galaxy collection list community.general
 ```
 
-Vérifie que la ligne `config file` désigne le fichier du projet. Si la collection requise manque, installe-la avec `ansible-galaxy collection install -r requirements.yml`. Le fichier `requirements-git.yml` propose une autre source pour la même version. Une seule installation suffit.
+Vérifie que la ligne `config file` désigne le fichier du projet. Si la collection requise manque, installe-la avec `ansible-galaxy collection install -r requirements.yml`. Pour [WireGuard](wireguard.md), il faut aussi `ansible.posix`. Le fichier `requirements-git.yml` regroupe les deux collections.
 
 ## 2. Vérifier la cible sans ouvrir de connexion
 
