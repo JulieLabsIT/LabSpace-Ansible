@@ -1,0 +1,35 @@
+---
+
+# Mémoriser la présence du binaire pour décider quelles tâches peuvent être simulées.
+- name: Vérifier la disponibilité du daemon Docker
+  ansible.builtin.stat:
+    path: /usr/bin/dockerd
+  register: docker_daemon_binary
+
+- name: Créer le répertoire de configuration Docker
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Vérifier la présence du répertoire de configuration
+  ansible.builtin.stat:
+    path: /etc/docker
+  register: docker_config_directory
+
+- name: Déployer la configuration du daemon Docker
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+    # Tester le fichier temporaire désigné par %s avant de remplacer la configuration active.
+    validate: "/usr/bin/dockerd --validate --config-file %s"
+  # Le champ changed de ce résultat participe à la décision de redémarrer Docker.
+  register: docker_daemon_config_deploy
+  when:
+    - not ansible_check_mode or docker_daemon_binary.stat.exists
+    - docker_config_directory.stat.exists

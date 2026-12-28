@@ -1,0 +1,55 @@
+---
+# Ce test impose une liste non vide sans vérifier que les interfaces existent sur le VPS.
+- name: Vérifier les interfaces de filtrage Docker
+  ansible.builtin.assert:
+    that:
+      - docker_firewall_ingress_interfaces | length > 0
+    fail_msg: "Aucune interface de filtrage Docker déclarée."
+
+- name: Déployer le script de filtrage Docker
+  ansible.builtin.template:
+    src: labspace-docker-firewall.sh.j2
+    dest: /usr/local/sbin/labspace-docker-firewall
+    owner: root
+    group: root
+    mode: "0750"
+    # bash -n vérifie la syntaxe du script sans appliquer les règles.
+    validate: "/bin/bash -n %s"
+  register: docker_firewall_script_deploy
+
+- name: Créer le répertoire des surcharges systemd
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Vérifier la présence du répertoire systemd
+  ansible.builtin.stat:
+    path: /etc/systemd/system/docker.service.d
+  register: docker_systemd_directory
+
+- name: Configurer le filtrage avant le démarrage de Docker
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/10-labspace-firewall.conf
+    owner: root
+    group: root
+    mode: "0644"
+    # After ordonne les services si tous deux démarrent. ExecStartPre lance le filtre avant dockerd.
+    content: |
+      [Unit]
+      After=ufw.service
+
+      [Service]
+      ExecStartPre=/usr/local/sbin/labspace-docker-firewall
+  register: docker_firewall_systemd
+  when: docker_systemd_directory.stat.exists
+
+# Faire relire la surcharge par systemd sans redémarrer le service à cette étape.
+- name: Recharger la configuration systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when:
+    - docker_firewall_systemd.changed
+    - not ansible_check_mode

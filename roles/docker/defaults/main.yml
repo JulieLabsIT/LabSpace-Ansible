@@ -1,0 +1,57 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Avec false, ignorer le rôle et conserver toute installation existante.
+docker_manage: false
+
+# Le modèle APT complète cette URL Ubuntu avec le nom de version détecté sur la cible.
+docker_apt_repository: "https://download.docker.com/linux/ubuntu"
+docker_apt_key_url: "{{ docker_apt_repository }}/gpg"
+docker_apt_key_path: /etc/apt/keyrings/docker.asc
+
+# Installer le moteur, le client, le runtime et les extensions de construction et de composition.
+docker_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+
+# Configuration du daemon Docker
+# Ce dictionnaire devient le fichier daemon.json entier. Une surcharge doit conserver les clés nécessaires.
+docker_daemon_config:
+  log-driver: local
+
+  # Les limites de rotation sont des chaînes de caractères dans le JSON produit.
+  log-opts:
+    max-size: "20m"
+    max-file: "5"
+
+  # Demander le maintien des conteneurs pendant une interruption du démon.
+  live-restore: true
+  # Empêcher par défaut les processus de gagner des privilèges lors de l’exécution d’un programme.
+  no-new-privileges: true
+
+  # Le script de filtrage et les contrôles du rôle attendent les chaînes iptables et ip6tables.
+  firewall-backend: iptables
+  iptables: true
+  ip6tables: true
+
+  # Adresse du pont par défaut. Choisir un sous-réseau distinct du LAN et du VPN.
+  bip: "172.29.0.1/24"
+
+  # Découper la plage en sous-réseaux /24 pour les nouveaux réseaux Docker.
+  default-address-pools:
+    - base: "172.30.0.0/16"
+      size: 24
+
+  # Publier par défaut sur la boucle locale si aucune adresse hôte explicite n’est fournie.
+  ip: "127.0.0.1"
+
+  # Appliquer aussi ce choix aux nouveaux réseaux de type bridge.
+  default-network-opts:
+    bridge:
+      com.docker.network.bridge.host_binding_ipv4: "127.0.0.1"
+
+# Interfaces entrantes soumises au filtrage Docker.
+# Déclarer au moins une interface dans l’inventaire dès que docker_manage vaut true.
+docker_firewall_ingress_interfaces: []

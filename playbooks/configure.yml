@@ -22,6 +22,7 @@
     - role: firewall
       tags:
         - firewall
+
     - role: hardening
       tags:
         - hardening
@@ -29,3 +30,7 @@
     - role: updates
       tags:
         - updates
+    # Le tag sélectionne le rôle. La variable docker_manage décide ensuite de son exécution.
+    - role: docker
+      tags:
+        - docker

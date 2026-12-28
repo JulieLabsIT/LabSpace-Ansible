@@ -1,0 +1,7 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Ce test cible la machine locale. Le rôle reste inactif tant que docker_manage vaut false.
+- hosts: localhost
+  remote_user: root
+  roles:
+    - roles/docker

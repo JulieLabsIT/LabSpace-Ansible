@@ -7,6 +7,7 @@ Exécute les commandes depuis la **racine du dépôt** pour utiliser [ansible.cf
 3. [Lire et modifier un rôle](roles.md) pour comprendre les tâches, les conditions, les tags et les résultats.
 4. [Configurer les mises à jour et Ubuntu Pro](updates.md) pour comprendre le rôle `updates` et le tester sur un VPS.
 5. [Configurer WireGuard, UFW et la route de retour](wireguard.md) pour relier le VPS au réseau local.
+6. [Installer et vérifier Docker](docker.md) pour préparer les interfaces, le filtrage et les contrôles du moteur.
 
 ## Quel fichier modifier ?
 
@@ -15,7 +16,7 @@ Exécute les commandes depuis la **racine du dépôt** pour utiliser [ansible.cf
 | Changer l’adresse, le port ou le compte de connexion | [Modèle d’inventaire](../../inventories/production/hosts.example.yml) |
 | Personnaliser une machine | `inventories/production/host_vars/<alias>.yml` |
 | Changer l’ordre des rôles | [configure.yml](../../playbooks/configure.yml) |
-| Voir les options disponibles | [Système](../../roles/common/defaults/main.yml), [comptes](../../roles/users/defaults/main.yml), [SSH](../../roles/ssh/defaults/main.yml), [UFW](../../roles/firewall/defaults/main.yml), [noyau](../../roles/hardening/defaults/main.yml), [mises à jour](../../roles/updates/defaults/main.yml), [WireGuard](../../roles/wireguard/defaults/main.yml) |
+| Voir les options disponibles | [Système](../../roles/common/defaults/main.yml), [comptes](../../roles/users/defaults/main.yml), [SSH](../../roles/ssh/defaults/main.yml), [UFW](../../roles/firewall/defaults/main.yml), [noyau](../../roles/hardening/defaults/main.yml), [mises à jour](../../roles/updates/defaults/main.yml), [WireGuard](../../roles/wireguard/defaults/main.yml), [Docker](../../roles/docker/defaults/main.yml) |
 | Comprendre les contrôles de connexion | [preflight.yml](../../playbooks/preflight.yml) |
 
 L’inventaire réel et ses variables sont ignorés par Git. Après un nouveau clonage, suis le guide d’inventaire avant la première exécution.

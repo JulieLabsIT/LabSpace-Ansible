@@ -34,6 +34,8 @@ Le mot de passe Vault déchiffre la variable sudo de `vps01`. Le playbook collec
 
 ## 4. Simuler puis appliquer
 
+Si `docker_manage` est actif, vérifie les interfaces et les plages réseau dans le [guide Docker](docker.md). Pour différer cette installation, utilise `--skip-tags docker`. Pour différer aussi les mises à jour, utilise `--skip-tags docker,updates`.
+
 Avant de lancer la configuration complète, vérifie les [options de maintenance APT et Ubuntu Pro](updates.md). Le rôle `updates` inclut le paquet `ubuntu-pro-client` même si le rattachement est désactivé. Pour différer toute cette étape, ajoute `--skip-tags updates` à la simulation et à la commande réelle.
 
 ```bash

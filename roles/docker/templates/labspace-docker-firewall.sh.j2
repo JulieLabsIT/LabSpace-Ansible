@@ -1,0 +1,45 @@
+#!/bin/bash
+# {{ ansible_managed }}
+
+set -euo pipefail
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+configure_firewall() {
+    local ipt="$1"
+    local restore="$2"
+
+    # Créer la chaîne Docker si elle n'existe pas encore.
+    if ! "$ipt" -w 10 -S DOCKER-USER >/dev/null 2>&1; then
+        "$ipt" -w 10 -N DOCKER-USER
+    fi
+
+    # Reconstruire uniquement notre chaîne personnalisée.
+    "$restore" --wait 10 --noflush <<'EOF'
+*filter
+:LABSPACE-DOCKER - [0:0]
+
+-A LABSPACE-DOCKER -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+
+{% for interface in docker_firewall_ingress_interfaces %}
+-A LABSPACE-DOCKER -i {{ interface }} -o docker0 -j DROP
+-A LABSPACE-DOCKER -i {{ interface }} -o br-+ -j DROP
+{% endfor %}
+
+-A LABSPACE-DOCKER -j RETURN
+COMMIT
+EOF
+
+    # Insérer notre chaîne dans DOCKER-USER.
+    if ! "$ipt" -w 10 -C DOCKER-USER -j LABSPACE-DOCKER >/dev/null 2>&1; then
+        "$ipt" -w 10 -I DOCKER-USER 1 -j LABSPACE-DOCKER
+    fi
+
+    # Garantir son raccordement à FORWARD.
+    if ! "$ipt" -w 10 -C FORWARD -j DOCKER-USER >/dev/null 2>&1; then
+        "$ipt" -w 10 -I FORWARD 1 -j DOCKER-USER
+    fi
+}
+
+configure_firewall iptables iptables-restore
+configure_firewall ip6tables ip6tables-restore

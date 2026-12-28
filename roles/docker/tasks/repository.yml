@@ -1,0 +1,59 @@
+---
+- name: Installer les prérequis du dépôt Docker
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+    state: present
+    cache_valid_time: 3600
+
+- name: Déterminer l'architecture Debian
+  ansible.builtin.command: dpkg --print-architecture
+  register: docker_architecture
+  changed_when: false
+  # Lire aussi en simulation le nom d’architecture attendu par APT, par exemple amd64.
+  check_mode: false
+
+- name: Créer le répertoire des clés APT
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# En simulation, la création prévue du dossier ne le rend pas disponible sur disque.
+- name: Vérifier la présence du répertoire des clés
+  ansible.builtin.stat:
+    path: /etc/apt/keyrings
+  register: docker_keyrings
+
+- name: Télécharger la clé GPG officielle Docker
+  ansible.builtin.get_url:
+    url: "{{ docker_apt_key_url }}"
+    dest: "{{ docker_apt_key_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: docker_repository_key
+  when: docker_keyrings.stat.exists
+
+# Le champ Signed-By du modèle associe le dépôt à la clé téléchargée.
+- name: Configurer le dépôt officiel Docker
+  ansible.builtin.template:
+    src: docker.sources.j2
+    dest: /etc/apt/sources.list.d/docker.sources
+    owner: root
+    group: root
+    mode: "0644"
+  register: docker_repository_config
+
+- name: Actualiser le cache APT
+  ansible.builtin.apt:
+    update_cache: true
+    # Forcer le rafraîchissement si la clé ou la source change, sinon accepter un cache de moins d’une heure.
+    cache_valid_time: >-
+      {{ 0 if
+         (docker_repository_key.changed
+          or docker_repository_config.changed)
+         else 3600 }}
+  when: not ansible_check_mode

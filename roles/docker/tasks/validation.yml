@@ -1,0 +1,143 @@
+---
+- name: Vérifier les services Docker
+  ansible.builtin.command:
+    argv:
+      - systemctl
+      - "{{ item[0] }}"
+      - "{{ item[1] }}"
+  # product associe chaque contrôle à chacune des trois unités, soit six commandes.
+  loop: >-
+    {{
+      ['is-active', 'is-enabled']
+      | product(['docker.service', 'docker.socket', 'containerd.service'])
+      | list
+    }}
+  changed_when: false
+
+- name: Valider la configuration du daemon
+  ansible.builtin.command:
+    argv:
+      - dockerd
+      - --validate
+      - --config-file
+      - /etc/docker/daemon.json
+  changed_when: false
+
+- name: Collecter les informations du daemon Docker
+  ansible.builtin.command:
+    argv:
+      - docker
+      - info
+      - --format
+      # Le bloc raw conserve les accolades destinées au moteur de modèles de la commande docker.
+      - "{% raw %}{{json .}}{% endraw %}"
+  register: docker_validation_info
+  changed_when: false
+
+- name: Interpréter les informations Docker
+  ansible.builtin.set_fact:
+    # Transformer la sortie JSON en dictionnaire exploitable par les assertions.
+    docker_runtime_info: "{{ docker_validation_info.stdout | from_json }}"
+
+- name: Afficher les options de sécurité Docker
+  ansible.builtin.debug:
+    var: docker_runtime_info.SecurityOptions
+
+# Comparer la configuration réellement chargée aux options attendues par le rôle.
+- name: Vérifier la politique de sécurité Docker
+  ansible.builtin.assert:
+    that:
+      - docker_runtime_info.LoggingDriver == docker_daemon_config['log-driver']
+      - docker_runtime_info.LiveRestoreEnabled == docker_daemon_config['live-restore']
+      - docker_runtime_info.SecurityOptions | select('match', '^name=apparmor(,|$)') | list | length > 0
+      - docker_runtime_info.SecurityOptions | select('match', '^name=seccomp(,|$)') | list | length > 0
+      - docker_runtime_info.SecurityOptions | select('match', '^name=no-new-privileges(,|$)') | list | length > 0
+    fail_msg: "La politique de sécurité Docker n'est pas conforme."
+    success_msg: "La politique de sécurité Docker est conforme."
+    
+
+- name: Collecter la configuration du bridge Docker
+  ansible.builtin.command: docker network inspect bridge
+  register: docker_validation_bridge
+  changed_when: false
+
+- name: Interpréter la configuration du bridge
+  ansible.builtin.set_fact:
+    # La commande inspect renvoie une liste même pour un seul réseau. first extrait le pont demandé.
+    docker_runtime_bridge: "{{ docker_validation_bridge.stdout | from_json | first }}"
+
+- name: Vérifier la configuration réseau Docker
+  ansible.builtin.assert:
+    that:
+      - docker_runtime_bridge.Driver == 'bridge'
+      - docker_runtime_bridge.IPAM.Config[0].Gateway == docker_daemon_config.bip.split('/')[0]
+      - docker_runtime_bridge.IPAM.Config[0].Subnet.split('/')[1] == docker_daemon_config.bip.split('/')[1]
+      - docker_runtime_bridge.Options['com.docker.network.bridge.host_binding_ipv4'] == docker_daemon_config.ip
+    fail_msg: "La configuration réseau Docker n'est pas conforme."
+    success_msg: "La configuration réseau Docker est conforme."
+
+# Interroger FORWARD et DOCKER-USER pour les deux familles IP.
+- name: Collecter les chaînes principales du pare-feu Docker
+  ansible.builtin.command:
+    argv:
+      - "{{ item[0] }}"
+      - -S
+      - "{{ item[1] }}"
+  loop: >-
+    {{
+      ['iptables', 'ip6tables']
+      | product(['FORWARD', 'DOCKER-USER'])
+      | list
+    }}
+  register: docker_validation_jumps
+  changed_when: false
+
+# Les deux premières lignes doivent correspondre exactement, y compris la politique DROP de FORWARD.
+- name: Vérifier la priorité des chaînes de filtrage Docker
+  ansible.builtin.assert:
+    that:
+      - item.stdout_lines[0:2] == docker_expected_chain_prefixes[item.item[1]]
+    fail_msg: "L'ordre des chaînes de filtrage Docker n'est pas conforme."
+  vars:
+    docker_expected_chain_prefixes:
+      FORWARD:
+        - "-P FORWARD DROP"
+        - "-A FORWARD -j DOCKER-USER"
+      DOCKER-USER:
+        - "-N DOCKER-USER"
+        - "-A DOCKER-USER -j LABSPACE-DOCKER"
+  loop: "{{ docker_validation_jumps.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Collecter les règles de filtrage personnalisées
+  ansible.builtin.command:
+    argv:
+      - "{{ item }}"
+      - -S
+      - LABSPACE-DOCKER
+  loop:
+    - iptables
+    - ip6tables
+  register: docker_validation_firewall
+  changed_when: false
+
+# Comparer toutes les lignes dans l’ordre généré à partir des interfaces de l’inventaire.
+- name: Vérifier les règles de filtrage LabSpace
+  ansible.builtin.assert:
+    that:
+      - item.stdout_lines == (docker_expected_firewall_rules.splitlines() | reject('equalto', '') | list)
+    fail_msg: "Les règles de filtrage LabSpace ne sont pas conformes."
+    success_msg: "Les règles de filtrage LabSpace sont conformes."
+  vars:
+    docker_expected_firewall_rules: |
+      -N LABSPACE-DOCKER
+      -A LABSPACE-DOCKER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
+      {% for interface in docker_firewall_ingress_interfaces %}
+      -A LABSPACE-DOCKER -i {{ interface }} -o docker0 -j DROP
+      -A LABSPACE-DOCKER -i {{ interface }} -o br-+ -j DROP
+      {% endfor %}
+      -A LABSPACE-DOCKER -j RETURN
+  loop: "{{ docker_validation_firewall.results }}"
+  loop_control:
+    label: "{{ item.item }}"

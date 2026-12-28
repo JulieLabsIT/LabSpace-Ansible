@@ -1,0 +1,31 @@
+---
+- name: Mettre en service Docker
+  # Éviter de simuler la gestion de services encore absents lors de la première installation.
+  when: not ansible_check_mode or docker_daemon_binary.stat.exists
+  block:
+    - name: Activer et démarrer containerd
+      ansible.builtin.systemd_service:
+        name: containerd.service
+        enabled: true
+        state: started
+
+    - name: Activer le socket Docker
+      ansible.builtin.systemd_service:
+        name: docker.socket
+        enabled: true
+
+    - name: Activer et appliquer la configuration Docker
+      ansible.builtin.systemd_service:
+        name: docker.service
+        enabled: true
+        # Un changement du JSON, du script ou de la surcharge impose un redémarrage. Sinon, assurer le démarrage.
+        state: >-
+          {{
+            'restarted'
+            if (
+              docker_daemon_config_deploy.changed | default(false)
+              or docker_firewall_script_deploy.changed | default(false)
+              or docker_firewall_systemd.changed | default(false)
+            )
+            else 'started'
+          }}

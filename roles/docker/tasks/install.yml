@@ -1,0 +1,12 @@
+---
+- name: Installer Docker Engine et ses composants
+  ansible.builtin.apt:
+    name: "{{ docker_packages }}"
+    state: present
+    # Empêcher le démarrage automatique des services pendant l’installation des paquets.
+    policy_rc_d: 101
+    # Interrompre la transaction si APT prévoit de supprimer des paquets.
+    fail_on_autoremove: true
+    lock_timeout: 120
+  # En simulation, un dépôt qui vient d’être proposé ne fournit pas encore ses paquets.
+  when: not ansible_check_mode or not docker_repository_config.changed

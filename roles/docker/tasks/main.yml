@@ -1,0 +1,26 @@
+#SPDX-License-Identifier: MIT-0
+---
+
+# La condition du bloc s’applique à toutes les tâches importées, dans cet ordre.
+- name: Gérer Docker
+  when: docker_manage | bool
+  block:
+    - name: Configurer le dépôt Docker
+      ansible.builtin.import_tasks: repository.yml
+
+    - name: Installer Docker
+      ansible.builtin.import_tasks: install.yml
+
+    - name: Configurer Docker
+      ansible.builtin.import_tasks: configure.yml
+
+    - name: Sécuriser le réseau Docker
+      ansible.builtin.import_tasks: firewall.yml
+
+    - name: Mettre en service Docker
+      ansible.builtin.import_tasks: service.yml
+
+    # Charger les contrôles à l’exécution, seulement après une mise en service réelle.
+    - name: Valider le déploiement Docker
+      ansible.builtin.include_tasks: validation.yml
+      when: not ansible_check_mode
