@@ -70,7 +70,11 @@ LabSpace-Ansible/
 ├── playbooks/
 │   ├── preflight.yml
 │   ├── configure.yml
-│   └── wireguard.yml
+│   ├── wireguard.yml
+│   ├── wireguard-return.yml
+│   ├── traefik.yml
+│   ├── maintenance.yml
+│   └── postgresql.yml
 └── roles/
     ├── common/
     ├── users/
@@ -79,7 +83,9 @@ LabSpace-Ansible/
     ├── hardening/
     ├── updates/
     ├── wireguard/
-    └── docker/
+    ├── docker/
+    ├── traefik/
+    └── postgresql/
 ```
 
 ## Démarrage rapide
@@ -191,6 +197,8 @@ Le filtrage a été testé en conditions réelles en IPv4 et IPv6, puis contrôl
 - [Gestion de l'inventaire](docs/howto/inventaire.md)
 - [Première exécution](docs/howto/premiere-execution.md)
 - [Organisation et utilisation des rôles](docs/howto/roles.md)
+- [Déploiement de PostgreSQL 18](docs/howto/postgresql.md)
+- [Sauvegardes PostgreSQL et test de restauration](docs/howto/postgresql-sauvegardes.md)
 
 ## Reconstruction et restauration
 

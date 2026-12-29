@@ -1,0 +1,7 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Ce test cible la machine locale. Par défaut, postgresql_manage désactive le déploiement.
+- hosts: localhost
+  remote_user: root
+  roles:
+    - roles/postgresql

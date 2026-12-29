@@ -1,0 +1,25 @@
+# {{ ansible_managed }}
+
+# TYPE  DATABASE     USER      ADDRESS         METHOD
+
+# Administration locale par socket Unix.
+local   all          postgres                  peer
+
+# Autres utilisateurs locaux.
+local   all          all                       scram-sha-256
+
+# Interdire l'administration avec le superutilisateur via TCP.
+host    all          postgres  all             reject
+
+# Connexions TCP locales.
+host    all          all       127.0.0.1/32    scram-sha-256
+
+# Réseau Docker PostgreSQL.
+host    all          all       {{ postgresql_network_subnet }}   scram-sha-256
+
+# Réplication désactivée pour le moment.
+local   replication  all                       reject
+host    replication  all       all             reject
+
+# Refuser toute autre connexion distante.
+host    all          all       all             reject

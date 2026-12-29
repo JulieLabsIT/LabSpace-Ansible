@@ -1,0 +1,12 @@
+---
+- name: LabSpace - Déploiement PostgreSQL
+  # Lancer ce playbook dédié après Docker. --limit réduit la sélection du groupe vps.
+  hosts: vps
+  gather_facts: true
+  become: true
+
+  roles:
+    # Le tag sélectionne le rôle. La variable postgresql_manage décide de son exécution par hôte.
+    - role: postgresql
+      tags:
+        - postgresql

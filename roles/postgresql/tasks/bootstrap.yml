@@ -1,0 +1,83 @@
+---
+- name: Vérifier la présence du marqueur d'initialisation
+  ansible.builtin.stat:
+    path: "{{ postgresql_project_directory }}/config/.bootstrap-pending"
+  register: postgresql_bootstrap_marker
+
+# La présence simultanée du marqueur et de PG_VERSION exige un examen manuel.
+- name: Refuser une initialisation précédemment interrompue
+  ansible.builtin.assert:
+    that:
+      - >-
+        not (
+          postgresql_bootstrap_marker.stat.exists
+          and postgresql_pg_version_stat.stat.exists
+        )
+    fail_msg: >-
+      Une précédente initialisation est potentiellement inachevée.
+      Examiner le cluster avant toute remise en service.
+
+- name: Initialiser le cluster PostgreSQL
+  when:
+    - not ansible_check_mode
+    - not postgresql_pg_version_stat.stat.exists
+    - postgresql_initialize | bool
+
+  block:
+
+    # Le démarrage normal reste bloqué tant que ce fichier existe.
+    - name: Marquer le début de l'initialisation
+      ansible.builtin.copy:
+        content: "PostgreSQL bootstrap pending\n"
+        dest: "{{ postgresql_project_directory }}/config/.bootstrap-pending"
+        owner: root
+        group: "{{ postgresql_gid | string }}"
+        mode: "0640"
+
+    - name: Démarrer PostgreSQL en mode initialisation
+      community.docker.docker_compose_v2:
+        project_src: "{{ postgresql_project_directory }}"
+        # Compose applique la surcharge en dernier pour utiliser le point d’entrée d’initialisation.
+        files:
+          - compose.yml
+          - compose.bootstrap.yml
+        state: present
+        pull: never
+        wait: true
+        wait_timeout: 180
+
+    - name: Vérifier le fichier PG_VERSION généré
+      ansible.builtin.command:
+        argv:
+          - grep
+          - -Fxq
+          - "--"
+          - "{{ postgresql_major_version }}"
+          - "{{ postgresql_pg_version_file }}"
+      changed_when: false
+
+    - name: Marquer l'initialisation comme terminée
+      ansible.builtin.file:
+        path: "{{ postgresql_project_directory }}/config/.bootstrap-pending"
+        state: absent
+
+    - name: Recréer PostgreSQL en mode production
+      community.docker.docker_compose_v2:
+        project_src: "{{ postgresql_project_directory }}"
+        files:
+          - compose.yml
+        state: present
+        # Recréer le conteneur avec le seul fichier permanent et conserver les données montées.
+        recreate: always
+        pull: never
+        wait: true
+        wait_timeout: 180
+
+    # Le nettoyage intervient après le démarrage réussi du conteneur de production.
+    - name: Supprimer les ressources temporaires d'initialisation
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ postgresql_admin_password_file }}"
+        - "{{ postgresql_project_directory }}/compose.bootstrap.yml"

@@ -10,6 +10,8 @@ Exécute les commandes depuis la **racine du dépôt** pour utiliser [ansible.cf
 6. [Installer et vérifier Docker](docker.md) pour préparer les interfaces, le filtrage et les contrôles du moteur.
 7. [Déployer Traefik et configurer HTTPS](traefik.md) avec Docker, Cloudflare, ACME et les contrôles AOP.
 8. [Déployer la page de maintenance](maintenance.md) et vérifier le comportement du routeur de secours.
+9. [Déployer PostgreSQL 18](postgresql.md) sur un stockage neuf ou gérer un cluster existant.
+10. [Contrôler les sauvegardes PostgreSQL](postgresql-sauvegardes.md) et tester une restauration isolée.
 
 ## Quel fichier modifier ?
 
@@ -18,7 +20,7 @@ Exécute les commandes depuis la **racine du dépôt** pour utiliser [ansible.cf
 | Changer l’adresse, le port ou le compte de connexion | [Modèle d’inventaire](../../inventories/production/hosts.example.yml) |
 | Personnaliser une machine | `inventories/production/host_vars/<alias>.yml` |
 | Changer l’ordre des rôles | [configure.yml](../../playbooks/configure.yml) |
-| Voir les options disponibles | [Système](../../roles/common/defaults/main.yml), [comptes](../../roles/users/defaults/main.yml), [SSH](../../roles/ssh/defaults/main.yml), [UFW](../../roles/firewall/defaults/main.yml), [noyau](../../roles/hardening/defaults/main.yml), [mises à jour](../../roles/updates/defaults/main.yml), [WireGuard](../../roles/wireguard/defaults/main.yml), [Docker](../../roles/docker/defaults/main.yml), [Traefik](../../roles/traefik/defaults/main.yml) |
+| Voir les options disponibles | [Système](../../roles/common/defaults/main.yml), [comptes](../../roles/users/defaults/main.yml), [SSH](../../roles/ssh/defaults/main.yml), [UFW](../../roles/firewall/defaults/main.yml), [noyau](../../roles/hardening/defaults/main.yml), [mises à jour](../../roles/updates/defaults/main.yml), [WireGuard](../../roles/wireguard/defaults/main.yml), [Docker](../../roles/docker/defaults/main.yml), [Traefik](../../roles/traefik/defaults/main.yml), [PostgreSQL](../../roles/postgresql/defaults/main.yml) |
 | Comprendre les contrôles de connexion | [preflight.yml](../../playbooks/preflight.yml) |
 
 L’inventaire réel et ses variables sont ignorés par Git. Après un nouveau clonage, suis le guide d’inventaire avant la première exécution.

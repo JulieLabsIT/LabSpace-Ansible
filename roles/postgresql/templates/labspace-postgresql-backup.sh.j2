@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+
+set -Eeuo pipefail
+umask 077
+
+backup_root={{ postgresql_backup_directory | quote }}
+container={{ postgresql_container_name | quote }}
+
+# Interdire les sauvegardes simultanées.
+exec 9>"${backup_root}/.backup.lock"
+
+if ! flock -n 9; then
+    echo "LabSpace: une sauvegarde est déjà en cours." >&2
+    exit 1
+fi
+
+timestamp=$(date -u +%Y%m%dT%H%M%SZ)
+destination="${backup_root}/postgresql-${timestamp}"
+
+# Préparer une sauvegarde temporaire sur le même système de fichiers.
+work_dir=$(mktemp -d "${backup_root}/.partial.XXXXXXXX")
+
+trap 'rm -rf -- "$work_dir"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+cd "$work_dir"
+
+# Utiliser l'authentification locale peer.
+pg_exec() {
+    docker exec --user postgres "$container" "$@"
+}
+
+# Métadonnées du cluster.
+pg_exec psql -X -w -U postgres -d postgres -Atqc \
+    "SELECT system_identifier, version() FROM pg_control_system();" \
+    > metadata.txt
+
+# Sauvegarde des objets globaux.
+pg_exec pg_dumpall \
+    --globals-only \
+    --no-password \
+    --username=postgres \
+    --database=postgres \
+    > globals.sql
+
+# Collecter les bases, avec séparation NUL.
+pg_exec psql -X -A -t -0 -w \
+    -U postgres -d postgres \
+    -c "SELECT datname
+        FROM pg_database
+        WHERE datname NOT IN ('template0', 'template1')
+        ORDER BY datname;" \
+    > .databases
+
+mapfile -d '' -t databases < .databases
+rm -- .databases
+
+{% raw %}
+if (( ${#databases[@]} == 0 )); then
+{% endraw %}
+    echo "LabSpace: aucune base détectée." >&2
+    exit 1
+fi
+
+printf '%s\n' "${databases[@]}" > databases.txt
+
+archives=()
+
+for database in "${databases[@]}"; do
+
+    # Empêcher l'utilisation de noms de fichiers inattendus.
+    if [[ ! "$database" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]]; then
+        echo "LabSpace: nom de base non pris en charge." >&2
+        exit 1
+    fi
+
+    archive="${database}.dump"
+
+    echo "Sauvegarde de ${database}..."
+
+    pg_exec pg_dump \
+        --no-password \
+        --username=postgres \
+        --format=custom \
+        --lock-wait-timeout=30s \
+        --dbname="$database" \
+        > "$archive"
+
+    # Vérifier la lisibilité du catalogue de l'archive.
+    docker exec -i --user postgres "$container" \
+        pg_restore --list < "$archive" > /dev/null
+
+    archives+=("$archive")
+done
+
+# Calculer et vérifier les empreintes des fichiers.
+sha256sum -- \
+    metadata.txt \
+    databases.txt \
+    globals.sql \
+    "${archives[@]}" > SHA256SUMS
+
+sha256sum --check SHA256SUMS
+
+# Publier uniquement une sauvegarde complète.
+cd "$backup_root"
+
+if [[ -e "$destination" ]]; then
+    echo "LabSpace: destination déjà existante." >&2
+    exit 1
+fi
+
+mv -T -- "$work_dir" "$destination"
+
+echo "LabSpace: sauvegarde terminée."
+echo "$destination"

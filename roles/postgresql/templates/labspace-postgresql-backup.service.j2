@@ -1,0 +1,40 @@
+# {{ ansible_managed }}
+
+[Unit]
+Description=LabSpace - Sauvegarde PostgreSQL
+Requisite=docker.service labspace-postgresql.service
+After=docker.service labspace-postgresql.service
+
+[Service]
+Type=oneshot
+
+User=root
+Group=root
+UMask=0077
+
+{% if postgresql_backup_healthchecks_enabled | bool %}
+ExecStartPre=-/usr/local/sbin/labspace-postgresql-backup-notify start
+{% endif %}
+
+ExecStart=/usr/local/sbin/labspace-postgresql-backup
+ExecStartPost=/usr/local/sbin/labspace-postgresql-backup-retention {{ '--apply' if postgresql_backup_retention_apply | bool else '--dry-run' }}
+
+{% if postgresql_backup_healthchecks_enabled | bool %}
+ExecStopPost=-/usr/local/sbin/labspace-postgresql-backup-notify finish
+{% endif %}
+
+TimeoutStartSec={{ postgresql_backup_timeout }}
+
+# Durcissement du service.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+
+ReadWritePaths={{ postgresql_backup_directory }}
+
+StandardOutput=journal
+StandardError=journal

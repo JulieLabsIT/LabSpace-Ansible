@@ -1,0 +1,47 @@
+---
+- name: Créer le répertoire du projet PostgreSQL
+  ansible.builtin.file:
+    path: "{{ postgresql_project_directory }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Créer le répertoire de configuration PostgreSQL
+  ansible.builtin.file:
+    path: "{{ postgresql_project_directory }}/config"
+    state: directory
+    owner: root
+    group: "{{ postgresql_gid | string }}"
+    mode: "0750"
+
+# En simulation, la création prévue ne rend pas encore le dossier disponible.
+- name: Vérifier le répertoire de configuration PostgreSQL
+  ansible.builtin.stat:
+    path: "{{ postgresql_project_directory }}/config"
+    follow: false
+  # Le champ changed de la boucle permet de redémarrer le service si un fichier change.
+  register: postgresql_config_directory
+
+- name: Déployer les fichiers de configuration PostgreSQL
+  ansible.builtin.template:
+    src: "{{ item.name }}.j2"
+    dest: "{{ postgresql_project_directory }}/config/{{ item.name }}"
+    owner: root
+    group: "{{ postgresql_gid | string }}"
+    mode: "{{ item.mode }}"
+  # Seul le script de démarrage doit être exécutable par le groupe PostgreSQL.
+  loop:
+    - name: postgresql.conf
+      mode: "0640"
+
+    - name: pg_hba.conf
+      mode: "0640"
+
+    - name: entrypoint.sh
+      mode: "0750"
+
+  loop_control:
+    label: "{{ item.name }}"
+  register: postgresql_configuration_deploy
+  when: postgresql_config_directory.stat.isdir | default(false)

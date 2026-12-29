@@ -1,0 +1,65 @@
+---
+- name: Vérifier la présence de l'image PostgreSQL
+  community.docker.docker_image_info:
+    name: "{{ postgresql_image }}"
+  register: postgresql_image_info
+
+# Annoncer le téléchargement en simulation sans utiliser les identifiants du registre.
+- name: Prévoir le téléchargement de l'image
+  ansible.builtin.debug:
+    msg: "L'image PostgreSQL doit être téléchargée depuis GHCR."
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - postgresql_image_info.images | length == 0
+
+# Une image déjà disponible localement évite la connexion au registre.
+- name: Télécharger l'image PostgreSQL
+  when:
+    - not ansible_check_mode
+    - postgresql_image_info.images | length == 0
+  block:
+
+    - name: Vérifier la présence du jeton GHCR
+      ansible.builtin.assert:
+        that:
+          - vault_labspace_ghcr_pull_token is defined
+          - vault_labspace_ghcr_pull_token | default('') | length > 0
+      no_log: true
+
+    - name: Créer un répertoire temporaire d'authentification
+      ansible.builtin.tempfile:
+        state: directory
+        path: /run
+        prefix: labspace-ghcr-
+      register: postgresql_registry_auth
+
+    - name: S'authentifier auprès de GHCR
+      community.docker.docker_login:
+        registry_url: ghcr.io
+        username: "{{ labspace_ghcr_username }}"
+        password: "{{ vault_labspace_ghcr_pull_token }}"
+        # Isoler les identifiants Docker dans le répertoire temporaire créé sous /run.
+        config_path: "{{ postgresql_registry_auth.path }}/config.json"
+        state: present
+      no_log: true
+
+    - name: Télécharger l'image PostgreSQL personnalisée
+      ansible.builtin.command:
+        argv:
+          - docker
+          - --config
+          - "{{ postgresql_registry_auth.path }}"
+          - pull
+          - "{{ postgresql_image }}"
+
+  # Tenter le nettoyage même si la connexion ou le téléchargement échoue.
+  always:
+
+    - name: Supprimer les identifiants temporaires GHCR
+      ansible.builtin.file:
+        path: "{{ postgresql_registry_auth.path }}"
+        state: absent
+      when:
+        - postgresql_registry_auth is defined
+        - postgresql_registry_auth.path is defined

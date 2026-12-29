@@ -1,0 +1,46 @@
+---
+- name: Déployer le service systemd PostgreSQL
+  ansible.builtin.template:
+    src: labspace-postgresql.service.j2
+    dest: /etc/systemd/system/labspace-postgresql.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: postgresql_systemd_unit
+
+- name: Gérer le service PostgreSQL
+  # La simulation ne charge pas l’unité et ne démarre pas le conteneur.
+  when: not ansible_check_mode
+  block:
+
+    - name: Vérifier l'unité systemd PostgreSQL
+      ansible.builtin.command:
+        cmd: >-
+          systemd-analyze verify
+          /etc/systemd/system/labspace-postgresql.service
+      changed_when: false
+
+    - name: Examiner l'état actuel du conteneur PostgreSQL
+      community.docker.docker_container_info:
+        name: "{{ postgresql_container_name }}"
+      register: postgresql_runtime_before_service
+      no_log: true
+
+    - name: Activer et démarrer PostgreSQL
+      ansible.builtin.systemd_service:
+        name: labspace-postgresql.service
+        daemon_reload: true
+        enabled: true
+        # Redémarrer si les fichiers changent ou si le conteneur manque ou est arrêté.
+        state: >-
+          {{
+            'restarted'
+            if (
+              postgresql_systemd_unit.changed
+              or (postgresql_configuration_deploy.changed | default(false))
+              or (postgresql_compose_deploy.changed | default(false))
+              or not postgresql_runtime_before_service.exists
+              or not (postgresql_runtime_before_service.container.State.Running | default(false))
+            )
+            else 'started'
+          }}

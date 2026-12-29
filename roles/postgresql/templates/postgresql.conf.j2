@@ -1,0 +1,23 @@
+# {{ ansible_managed }}
+
+# Stockage et configuration
+data_directory = '{{ postgresql_pgdata }}'
+hba_file = '/etc/postgresql/pg_hba.conf'
+
+# Réseau
+listen_addresses = '0.0.0.0'
+port = 5432
+unix_socket_directories = '/var/run/postgresql'
+
+# Authentification
+password_encryption = 'scram-sha-256'
+
+# Journalisation
+log_destination = 'stderr'
+logging_collector = off
+log_line_prefix = '%m [%p] %u@%d '
+log_statement = 'none'
+
+# Horodatage
+timezone = 'UTC'
+log_timezone = 'UTC'

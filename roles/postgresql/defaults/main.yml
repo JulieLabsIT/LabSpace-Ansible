@@ -1,0 +1,88 @@
+#SPDX-License-Identifier: MIT-0
+---
+
+# Avec false, ignorer le rôle et laisser les services déjà installés en place.
+postgresql_manage: false
+
+# Image PostgreSQL personnalisée LabSpace.
+# Release : 18.7-alpine-gosu-1.20-r1
+# Le digest fixe le contenu de l’image téléchargée depuis GHCR.
+postgresql_image: "ghcr.io/julielabsit/labspace-postgresql@sha256:783d005bd83201bbdd9f4d94271e3100cd104f295c32b1b372b2a3c0c42a164e"
+
+# Changer cette valeur ne migre pas un cluster existant.
+postgresql_major_version: "18"
+
+postgresql_project_name: labspace-postgresql
+postgresql_container_name: postgres
+
+# Emplacements sur le système hôte.
+postgresql_project_directory: /etc/labspace/compose/02-postgresql
+postgresql_data_directory: /var/lib/labspace/postgresql
+postgresql_secret_directory: /etc/labspace/secrets/postgresql
+postgresql_backup_directory: /var/backups/labspace/postgresql
+
+# Emplacement des données dans le conteneur.
+postgresql_container_data_directory: /var/lib/postgresql
+# PGDATA désigne le sous-répertoire du volume où PostgreSQL conserve le cluster.
+postgresql_pgdata: "{{ postgresql_container_data_directory }}/{{ postgresql_major_version }}/docker"
+
+# Réseau Docker réservé aux bases de données.
+postgresql_network_name: labspace-db
+postgresql_network_internal: true
+
+# Configuration initiale.
+postgresql_admin_user: postgres
+postgresql_admin_database: postgres
+
+# Options de création du cluster. Le bloc >- replie les lignes en une seule chaîne.
+postgresql_initdb_args: >-
+  --locale-provider=icu
+  --icu-locale=en-US
+  --locale=C.UTF-8
+  --encoding=UTF8
+  --auth-local=peer
+  --auth-host=scram-sha-256
+
+# Cette plage alimente à la fois le réseau Docker et les autorisations de pg_hba.conf.
+postgresql_network_subnet: "172.30.2.0/24"
+postgresql_network_gateway: "172.30.2.1"
+
+# Identifiants système PostgreSQL dans notre image Alpine.
+postgresql_uid: 70
+postgresql_gid: 70
+
+
+# Autorisation exceptionnelle de première initialisation.
+# Ne passer à true que pour une exécution sur un stockage neuf vérifié.
+postgresql_initialize: false
+
+# Emplacement réel de PGDATA sur l'hôte.
+postgresql_host_pgdata: >-
+  {{ postgresql_data_directory }}/{{ postgresql_major_version }}/docker
+
+postgresql_pg_version_file: "{{ postgresql_host_pgdata }}/PG_VERSION"
+
+# Secret réservé à l'initialisation du compte administrateur.
+postgresql_admin_password_file: >-
+  {{ postgresql_secret_directory }}/postgres_admin_password
+
+postgresql_backup_script: /usr/local/sbin/labspace-postgresql-backup
+
+# Planification des sauvegardes PostgreSQL.
+# Le timer utilise l’heure de Paris. Les noms des archives utilisent UTC.
+postgresql_backup_on_calendar: "*-*-* 03:15:00 Europe/Paris"
+postgresql_backup_timeout: "1h"
+
+
+# Supervision externe des sauvegardes.
+postgresql_backup_healthchecks_enabled: false
+
+postgresql_backup_healthchecks_secret_file: >-
+  /etc/labspace/secrets/postgresql/healthchecks_url
+
+# Politique de rétention des sauvegardes.
+postgresql_backup_retention_days: 14
+# Protéger ce nombre de sauvegardes récentes même si elles dépassent la durée de conservation.
+postgresql_backup_retention_minimum: 3
+# Avec false, la sauvegarde reste réelle et seule la suppression des archives est simulée.
+postgresql_backup_retention_apply: false

@@ -1,0 +1,42 @@
+---
+- name: Collecter les informations du réseau PostgreSQL
+  community.docker.docker_network_info:
+    name: "{{ postgresql_network_name }}"
+  register: postgresql_network_info
+
+# Arrêter le rôle devant un réseau incompatible pour préserver ses conteneurs.
+- name: Vérifier la conformité du réseau existant
+  ansible.builtin.assert:
+    that:
+      - postgresql_network_info.network.Driver == 'bridge'
+      - postgresql_network_info.network.Internal == postgresql_network_internal
+      - not postgresql_network_info.network.EnableIPv6
+      - postgresql_network_info.network.IPAM.Config[0].Subnet == postgresql_network_subnet
+      - postgresql_network_info.network.IPAM.Config[0].Gateway == postgresql_network_gateway
+    fail_msg: >-
+      Le réseau PostgreSQL existant ne correspond pas
+      à la configuration LabSpace.
+      Une intervention manuelle est nécessaire.
+  when: postgresql_network_info.exists
+
+- name: Créer le réseau Docker PostgreSQL
+  community.docker.docker_network:
+    name: "{{ postgresql_network_name }}"
+
+    driver: bridge
+    # Le réseau est interne par défaut. Compose y rattache PostgreSQL sans publier de port.
+    internal: "{{ postgresql_network_internal }}"
+    enable_ipv6: false
+
+    appends: true
+
+    driver_options:
+      com.docker.network.bridge.host_binding_ipv4: "127.0.0.1"
+
+    ipam_config:
+      - subnet: "{{ postgresql_network_subnet }}"
+        gateway: "{{ postgresql_network_gateway }}"
+
+    state: present
+
+  when: not postgresql_network_info.exists

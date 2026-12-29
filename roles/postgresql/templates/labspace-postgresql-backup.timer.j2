@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+
+[Unit]
+Description=LabSpace - Planification des sauvegardes PostgreSQL
+
+[Timer]
+OnCalendar={{ postgresql_backup_on_calendar }}
+Persistent=true
+AccuracySec=1min
+
+Unit=labspace-postgresql-backup.service
+
+[Install]
+WantedBy=timers.target

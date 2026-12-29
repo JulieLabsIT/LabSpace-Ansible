@@ -1,0 +1,26 @@
+# {{ ansible_managed }}
+# Utilisation exceptionnelle pour la première initialisation.
+
+services:
+
+  postgres:
+    restart: "no"
+
+    entrypoint:
+      - /usr/local/bin/docker-entrypoint.sh
+
+    environment:
+      POSTGRES_USER: "{{ postgresql_admin_user }}"
+      POSTGRES_DB: "{{ postgresql_admin_database }}"
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_INITDB_ARGS: {{ postgresql_initdb_args | to_json }}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin_password
+
+    secrets:
+      - postgres_admin_password
+
+secrets:
+
+  postgres_admin_password:
+    file: "{{ postgresql_admin_password_file }}"
+    

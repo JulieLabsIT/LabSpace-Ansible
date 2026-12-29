@@ -1,0 +1,42 @@
+#SPDX-License-Identifier: MIT-0
+---
+
+- name: Déployer PostgreSQL
+  # La condition du bloc s’applique à tous les imports dans l’ordre indiqué.
+  when: postgresql_manage
+  block:
+
+    - name: Vérifier les prérequis
+      ansible.builtin.import_tasks: preflight.yml
+
+    - name: Préparer l'image PostgreSQL
+      ansible.builtin.import_tasks: image.yml
+
+    - name: Configurer le réseau Docker
+      ansible.builtin.import_tasks: network.yml
+
+    # Déterminer si PG_VERSION existe avant de décider du traitement des secrets.
+    - name: Préparer le stockage PostgreSQL
+      ansible.builtin.import_tasks: storage.yml
+
+    - name: Préparer les secrets PostgreSQL
+      ansible.builtin.import_tasks: secrets.yml
+
+    - name: Configurer PostgreSQL
+      ansible.builtin.import_tasks: configure.yml
+
+    - name: Configurer Docker Compose
+      ansible.builtin.import_tasks: compose.yml
+
+    - name: Initialiser PostgreSQL si nécessaire
+      ansible.builtin.import_tasks: bootstrap.yml
+
+    - name: Configurer le service systemd PostgreSQL
+      ansible.builtin.import_tasks: systemd.yml
+
+    - name: Valider le déploiement PostgreSQL
+      ansible.builtin.import_tasks: validation.yml
+
+    # En exécution réelle, les contrôles précédents doivent réussir avant la planification.
+    - name: Configurer les sauvegardes PostgreSQL
+      ansible.builtin.import_tasks: backup.yml

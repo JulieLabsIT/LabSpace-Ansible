@@ -1,0 +1,31 @@
+# {{ ansible_managed }}
+
+[Unit]
+Description=LabSpace - PostgreSQL
+Documentation=https://www.postgresql.org/docs/18/
+
+Requires=docker.service
+After=docker.service
+PartOf=docker.service
+
+RequiresMountsFor={{ postgresql_data_directory }} {{ postgresql_project_directory }}
+
+AssertPathExists={{ postgresql_pg_version_file }}
+AssertPathExists=!{{ postgresql_project_directory }}/config/.bootstrap-pending
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+
+WorkingDirectory={{ postgresql_project_directory }}
+
+ExecStartPre=/usr/bin/grep -Fxq -- {{ postgresql_major_version }} {{ postgresql_pg_version_file }}
+
+ExecStart=/usr/bin/docker compose -f compose.yml up -d --wait --wait-timeout 180
+ExecStop=/usr/bin/docker compose -f compose.yml stop --timeout 120
+
+TimeoutStartSec=240
+TimeoutStopSec=150
+
+[Install]
+WantedBy=multi-user.target docker.service

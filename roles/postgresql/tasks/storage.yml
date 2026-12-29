@@ -1,0 +1,115 @@
+---
+- name: Examiner les répertoires de stockage PostgreSQL
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    # Examiner chaque chemin lui-même pour détecter les liens symboliques.
+    follow: false
+    get_checksum: false
+  loop:
+    - "{{ postgresql_data_directory }}"
+    - "{{ postgresql_data_directory }}/{{ postgresql_major_version }}"
+    - "{{ postgresql_host_pgdata }}"
+  register: postgresql_storage_paths
+
+- name: Vérifier la nature des répertoires de stockage
+  ansible.builtin.assert:
+    that:
+      - not item.stat.exists or (item.stat.isdir | default(false))
+    fail_msg: "Le chemin de stockage PostgreSQL est invalide."
+  loop: "{{ postgresql_storage_paths.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Vérifier la présence de PG_VERSION
+  ansible.builtin.stat:
+    path: "{{ postgresql_pg_version_file }}"
+    follow: false
+    get_checksum: false
+  register: postgresql_pg_version_stat
+
+# L’absence du marqueur PG_VERSION impose une autorisation explicite, même en simulation.
+- name: Vérifier l'autorisation d'initialisation
+  ansible.builtin.assert:
+    that:
+      - postgresql_pg_version_stat.stat.exists or postgresql_initialize | bool
+    fail_msg: >-
+      Aucun cluster PostgreSQL détecté.
+      Une autorisation explicite d'initialisation est nécessaire.
+
+- name: Vérifier la nature du fichier PG_VERSION
+  ansible.builtin.assert:
+    that:
+      - postgresql_pg_version_stat.stat.isreg | default(false)
+    fail_msg: "PG_VERSION n'est pas un fichier régulier."
+  when: postgresql_pg_version_stat.stat.exists
+
+- name: Vérifier la version majeure du cluster existant
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -Fxq
+      - "--"
+      - "{{ postgresql_major_version }}"
+      - "{{ postgresql_pg_version_file }}"
+  changed_when: false
+  # Lire la version réelle même avec --check. grep exige une ligne entière identique.
+  check_mode: false
+  when: postgresql_pg_version_stat.stat.exists
+
+- name: Examiner le stockage avant une première initialisation
+  ansible.builtin.find:
+    paths: "{{ postgresql_data_directory }}"
+    file_type: any
+    hidden: true
+    recurse: true
+    follow: false
+    # Deux dossiers sont admis. Un troisième élément suffit à prouver que le stockage est occupé.
+    limit: 3
+  register: postgresql_bootstrap_content
+  when:
+    - not postgresql_pg_version_stat.stat.exists
+    - postgresql_storage_paths.results[0].stat.exists
+
+# difference retire les deux chemins prévus. Tout autre élément bloque la création.
+- name: Refuser l'initialisation d'un stockage déjà occupé
+  ansible.builtin.assert:
+    that:
+      - postgresql_bootstrap_content.skipped_paths | default({}) | length == 0
+      - >-
+        postgresql_bootstrap_content.files
+        | map(attribute='path')
+        | difference([
+            postgresql_data_directory ~ '/' ~ postgresql_major_version,
+            postgresql_host_pgdata
+          ])
+        | length == 0
+    fail_msg: >-
+      Le stockage contient des éléments inattendus.
+      Initialisation refusée afin de protéger les données.
+  when:
+    - not postgresql_pg_version_stat.stat.exists
+    - postgresql_storage_paths.results[0].stat.exists
+
+- name: Préparer les répertoires PostgreSQL
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ postgresql_gid | string }}"
+    mode: "{{ item.mode }}"
+    # Ne pas modifier récursivement les droits des données existantes.
+    recurse: false
+  loop:
+    - path: "{{ postgresql_data_directory }}"
+      owner: root
+      mode: "0750"
+
+    - path: "{{ postgresql_data_directory }}/{{ postgresql_major_version }}"
+      owner: root
+      mode: "0750"
+
+    - path: "{{ postgresql_host_pgdata }}"
+      owner: "{{ postgresql_uid | string }}"
+      mode: "0700"
+  loop_control:
+    label: "{{ item.path }}"

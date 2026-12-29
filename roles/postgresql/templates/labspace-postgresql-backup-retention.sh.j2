@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+
+set -Eeuo pipefail
+umask 077
+
+backup_root={{ postgresql_backup_directory | quote }}
+retention_days={{ postgresql_backup_retention_days | string | quote }}
+minimum_backups={{ postgresql_backup_retention_minimum | string | quote }}
+
+{% raw %}
+export LC_ALL=C
+
+fail() {
+    echo "LabSpace Retention: $*" >&2
+    exit 1
+}
+
+mode="${1:---dry-run}"
+
+case "$mode" in
+    --dry-run|--apply) ;;
+    *) fail "Mode d'exécution invalide." ;;
+esac
+
+# Vérifier la politique.
+[[ "$retention_days" =~ ^[1-9][0-9]{0,3}$ ]] ||
+    fail "Durée de rétention invalide."
+
+[[ "$minimum_backups" =~ ^[1-9][0-9]{0,3}$ ]] ||
+    fail "Nombre minimal de sauvegardes invalide."
+
+# Vérifier le répertoire.
+[[ "$backup_root" == /* && "$backup_root" != "/" ]] ||
+    fail "Chemin de sauvegarde invalide."
+
+[[ -d "$backup_root" && ! -L "$backup_root" ]] ||
+    fail "Répertoire de sauvegarde invalide."
+
+[[ "$(realpath -e -- "$backup_root")" == "$backup_root" ]] ||
+    fail "Chemin de sauvegarde non canonique."
+
+# Utiliser le même verrou que le script de sauvegarde.
+exec 9>"${backup_root}/.backup.lock"
+
+flock -n 9 ||
+    fail "Une opération de sauvegarde est déjà en cours."
+
+now=$(date -u +%s)
+cutoff=$((now - retention_days * 86400))
+
+shopt -s nullglob
+
+candidates=("$backup_root"/postgresql-*)
+protected=()
+expired=()
+
+echo "LabSpace Retention: mode ${mode}."
+
+# Parcourir les sauvegardes de la plus récente à la plus ancienne.
+for ((i=${#candidates[@]}-1; i>=0; i--)); do
+
+    directory="${candidates[i]}"
+    name="${directory##*/}"
+
+    [[ "$name" =~ ^postgresql-[0-9]{8}T[0-9]{6}Z$ ]] ||
+        continue
+
+    [[ -d "$directory" && ! -L "$directory" ]] ||
+        fail "Répertoire inattendu : ${name}"
+
+    [[ -f "$directory/SHA256SUMS" &&
+       -f "$directory/globals.sql" &&
+       -f "$directory/databases.txt" &&
+       -f "$directory/metadata.txt" ]] ||
+        fail "Sauvegarde incomplète : ${name}"
+
+    if mountpoint -q "$directory"; then
+        fail "Point de montage inattendu : ${name}"
+    fi
+
+    stamp="${name#postgresql-}"
+
+    epoch=$(date -u \
+        -d "${stamp:0:4}-${stamp:4:2}-${stamp:6:2} ${stamp:9:2}:${stamp:11:2}:${stamp:13:2}" \
+        +%s)
+
+    (( epoch <= now )) ||
+        fail "Horodatage futur : ${name}"
+
+    # Toujours conserver les sauvegardes les plus récentes.
+    if (( ${#protected[@]} < minimum_backups )); then
+
+        protected+=("$directory")
+        echo "Conservation minimale : ${name}"
+
+    elif (( epoch >= cutoff )); then
+
+        echo "Conservation par ancienneté : ${name}"
+
+    else
+
+        expired+=("$directory")
+
+    fi
+
+done
+
+if (( ${#expired[@]} == 0 )); then
+    echo "LabSpace Retention: aucune sauvegarde expirée."
+    exit 0
+fi
+
+# Vérifier les sauvegardes protégées avant toute suppression.
+echo "Vérification des sauvegardes protégées..."
+
+for directory in "${protected[@]}"; do
+    (
+        cd "$directory"
+        sha256sum --strict --check SHA256SUMS
+    )
+done
+
+# Supprimer uniquement les sauvegardes expirées.
+for directory in "${expired[@]}"; do
+
+    if [[ "$mode" == "--dry-run" ]]; then
+
+        echo "Simulation de suppression : ${directory##*/}"
+
+    else
+
+        echo "Suppression : ${directory##*/}"
+        rm -rf --one-file-system -- "$directory"
+
+    fi
+
+done
+
+echo "LabSpace Retention: opération terminée."
+{% endraw %}

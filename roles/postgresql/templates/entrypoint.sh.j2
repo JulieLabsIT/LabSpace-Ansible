@@ -1,0 +1,32 @@
+#!/bin/sh
+# {{ ansible_managed }}
+
+set -eu
+
+expected_version="{{ postgresql_major_version }}"
+expected_pgdata="{{ postgresql_pgdata }}"
+
+if [ -e /etc/postgresql/.bootstrap-pending ]; then
+    echo "LabSpace: initialisation PostgreSQL inachevee." >&2
+    exit 1
+fi
+
+if [ "${PGDATA:-}" != "$expected_pgdata" ]; then
+    echo "LabSpace: emplacement PGDATA incorrect." >&2
+    exit 1
+fi
+
+version_file="$PGDATA/PG_VERSION"
+
+if [ ! -f "$version_file" ] || [ -L "$version_file" ]; then
+    echo "LabSpace: cluster PostgreSQL absent ou invalide." >&2
+    echo "LabSpace: initialisation automatique interdite." >&2
+    exit 1
+fi
+
+if ! grep -Fxq -- "$expected_version" "$version_file"; then
+    echo "LabSpace: version majeure incompatible." >&2
+    exit 1
+fi
+
+exec /usr/local/bin/docker-entrypoint.sh "$@"

@@ -1,0 +1,67 @@
+# {{ ansible_managed }}
+
+name: "{{ postgresql_project_name }}"
+
+services:
+
+  postgres:
+    image: "{{ postgresql_image }}"
+    pull_policy: never
+
+    container_name: "{{ postgresql_container_name }}"
+    hostname: "{{ postgresql_container_name }}"
+
+    restart: unless-stopped
+    stop_grace_period: 120s
+
+    entrypoint:
+      - /etc/postgresql/entrypoint.sh
+
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+
+    environment:
+      PGDATA: "{{ postgresql_pgdata }}"
+
+    security_opt:
+      - no-new-privileges:true
+
+    volumes:
+      - type: bind
+        source: "{{ postgresql_data_directory }}"
+        target: "{{ postgresql_container_data_directory }}"
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: ./config
+        target: /etc/postgresql
+        read_only: true
+        bind:
+          create_host_path: false
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          gosu postgres psql -X -w
+          -h /var/run/postgresql
+          -U postgres -d postgres
+          -Atqc "SELECT current_setting('listen_addresses') = '0.0.0.0'"
+          | grep -Fxq t
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    networks:
+      - database
+
+networks:
+
+  database:
+    external: true
+    name: "{{ postgresql_network_name }}"
+    

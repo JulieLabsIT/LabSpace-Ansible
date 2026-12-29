@@ -1,0 +1,47 @@
+---
+- name: Déployer la configuration Compose PostgreSQL
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ postgresql_project_directory }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0640"
+    # Vérifier le fichier temporaire %s avec Compose avant de remplacer la configuration normale.
+    validate: >-
+      /usr/bin/docker compose
+      --project-directory {{ postgresql_project_directory }}
+      -f %s config --quiet
+  register: postgresql_compose_deploy
+  when: postgresql_config_directory.stat.isdir | default(false)
+
+# La surcharge temporaire monte le secret administrateur uniquement pour le premier démarrage.
+- name: Déployer la configuration d'initialisation PostgreSQL
+  ansible.builtin.template:
+    src: compose.bootstrap.yml.j2
+    dest: "{{ postgresql_project_directory }}/compose.bootstrap.yml"
+    owner: root
+    group: root
+    mode: "0640"
+  when:
+    - postgresql_config_directory.stat.isdir | default(false)
+    - not postgresql_pg_version_stat.stat.exists
+    - postgresql_initialize | bool
+
+# Vérifier aussi le résultat de la fusion des deux fichiers, dans l’ordre utilisé au démarrage.
+- name: Valider la configuration Compose d'initialisation
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - compose.yml
+      - -f
+      - compose.bootstrap.yml
+      - config
+      - --quiet
+    chdir: "{{ postgresql_project_directory }}"
+  changed_when: false
+  when:
+    - not ansible_check_mode
+    - not postgresql_pg_version_stat.stat.exists
+    - postgresql_initialize | bool

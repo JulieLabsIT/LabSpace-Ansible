@@ -1,0 +1,188 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+
+set -Eeuo pipefail
+umask 077
+
+backup_root={{ postgresql_backup_directory | quote }}
+source_container={{ postgresql_container_name | quote }}
+
+test_container="labspace-postgresql-restore-test"
+test_id=""
+work_dir=""
+
+fail() {
+    echo "LabSpace: $*" >&2
+    exit 1
+}
+
+cleanup() {
+    local rc=$?
+
+    trap - EXIT
+
+    if [[ -n "$test_id" ]]; then
+        echo "Suppression du conteneur et du volume temporaires..."
+
+        docker rm -fv "$test_id" >/dev/null || rc=1
+    fi
+
+    if [[ -n "$work_dir" ]]; then
+        rm -rf -- "$work_dir" || rc=1
+    fi
+
+    exit "$rc"
+}
+
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# Vérifier la sauvegarde demandée.
+(( $# == 1 )) || fail "Indiquer le répertoire de sauvegarde."
+
+backup_root=$(realpath -e -- "$backup_root")
+# Empêcher la suppression des archives pendant une restauration.
+exec 9>"${backup_root}/.backup.lock"
+
+flock -s -n 9 ||
+    fail "Une opération de sauvegarde ou de rétention est en cours."
+    
+backup_dir=$(realpath -e -- "$1")
+
+[[ -d "$backup_dir" ]] ||
+    fail "Répertoire de sauvegarde absent."
+
+[[ "$(dirname -- "$backup_dir")" == "$backup_root" ]] ||
+    fail "Répertoire de sauvegarde non autorisé."
+
+[[ "$(basename -- "$backup_dir")" =~ ^postgresql-[0-9]{8}T[0-9]{6}Z$ ]] ||
+    fail "Nom de sauvegarde invalide."
+
+echo "Vérification de l'intégrité de la sauvegarde..."
+
+cd "$backup_dir"
+
+sha256sum --strict --check SHA256SUMS
+
+[[ -s databases.txt ]] ||
+    fail "Liste des bases absente ou vide."
+
+# Réutiliser exactement l'image du conteneur de production.
+image=$(docker inspect --type container \
+    --format '{% raw %}{{.Image}}{% endraw %}' \
+    "$source_container")
+
+# Créer des identifiants exclusivement réservés au test.
+restore_admin="labspace_restore_$(openssl rand -hex 6)"
+
+work_dir=$(mktemp -d /run/labspace-pg-restore.XXXXXXXX)
+
+openssl rand -hex 32 > "$work_dir/password"
+
+echo "Création de l'instance PostgreSQL isolée..."
+
+test_id=$(docker run \
+    --detach \
+    --pull never \
+    --name "$test_container" \
+    --network none \
+    --restart no \
+    --security-opt no-new-privileges:true \
+    --volume /var/lib/postgresql \
+    --mount "type=bind,src=${work_dir}/password,dst=/run/secrets/restore_password,readonly" \
+    --env "POSTGRES_USER=${restore_admin}" \
+    --env POSTGRES_DB=postgres \
+    --env POSTGRES_PASSWORD_FILE=/run/secrets/restore_password \
+    --env PGDATA=/var/lib/postgresql/18/docker \
+    --env POSTGRES_HOST_AUTH_METHOD=scram-sha-256 \
+    --env "POSTGRES_INITDB_ARGS=--locale-provider=icu --icu-locale=en-US --locale=C.UTF-8 --encoding=UTF8 --auth-local=trust --auth-host=scram-sha-256" \
+    "$image" \
+    postgres -c listen_addresses=)
+
+pg_exec() {
+    docker exec --user postgres "$test_id" "$@"
+}
+
+# Attendre le serveur définitif, après initdb.
+echo "Attente de PostgreSQL..."
+
+ready=false
+
+for (( attempt=1; attempt<=60; attempt++ )); do
+
+    if docker exec "$test_id" sh -c \
+        'test "$(cat /proc/1/comm)" = postgres' \
+        >/dev/null 2>&1 &&
+        pg_exec psql -X -w \
+            -U "$restore_admin" \
+            -d template1 \
+            -Atqc 'SELECT 1' >/dev/null 2>&1; then
+
+        ready=true
+        break
+    fi
+
+    sleep 2
+done
+
+[[ "$ready" == true ]] ||
+    fail "PostgreSQL temporaire indisponible."
+
+# Restaurer les objets globaux.
+echo "Restauration des objets globaux..."
+
+docker exec -i --user postgres "$test_id" \
+    psql -X -w -q \
+    -v ON_ERROR_STOP=1 \
+    -U "$restore_admin" \
+    -d template1 \
+    -f - < globals.sql
+
+# Restaurer chaque base.
+while IFS= read -r database; do
+
+    [[ "$database" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]] ||
+        fail "Nom de base invalide."
+
+    [[ -f "${database}.dump" ]] ||
+        fail "Archive absente : ${database}.dump"
+
+    echo "Restauration de ${database}..."
+
+    docker exec -i --user postgres "$test_id" \
+        pg_restore \
+        --exit-on-error \
+        --clean \
+        --if-exists \
+        --create \
+        --no-password \
+        --username="$restore_admin" \
+        --dbname=template1 \
+        < "${database}.dump"
+
+    pg_exec psql -X -w \
+        -U "$restore_admin" \
+        -d "$database" \
+        -Atqc 'SELECT current_database();'
+
+done < databases.txt
+
+# Vérifier la donnée témoin lorsqu'elle est présente.
+if [[ -f labspace_backup_probe.dump ]]; then
+
+    echo "Vérification de la donnée témoin..."
+
+    result=$(pg_exec psql -X -w \
+        -U "$restore_admin" \
+        -d labspace_backup_probe \
+        -Atqc 'SELECT id, payload FROM public.restore_probe ORDER BY id;')
+
+    [[ "$result" == "1|LabSpace-restore-ok" ]] ||
+        fail "Donnée témoin incorrecte."
+
+    echo "$result"
+    echo "Donnée témoin : OK"
+fi
+
+echo "LabSpace: restauration validée."

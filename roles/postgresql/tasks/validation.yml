@@ -1,0 +1,129 @@
+---
+- name: Valider le déploiement PostgreSQL
+  # Ces assertions portent sur l’état réel après démarrage.
+  when: not ansible_check_mode
+  block:
+
+    - name: Vérifier les services systemd PostgreSQL
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - "{{ item }}"
+          - labspace-postgresql.service
+      changed_when: false
+      loop:
+        - is-active
+        - is-enabled
+
+    - name: Collecter les informations du conteneur PostgreSQL
+      community.docker.docker_container_info:
+        name: "{{ postgresql_container_name }}"
+      register: postgresql_runtime_info
+      no_log: true
+
+    - name: Vérifier l'état du conteneur PostgreSQL
+      ansible.builtin.assert:
+        that:
+          - postgresql_runtime_info.exists
+          - postgresql_runtime_info.container.State.Running
+          - postgresql_runtime_info.container.State.Health.Status == 'healthy'
+          - postgresql_runtime_info.container.Config.Image == postgresql_image
+          - postgresql_runtime_info.container.HostConfig.RestartPolicy.Name == 'unless-stopped'
+        fail_msg: "Le conteneur PostgreSQL n'est pas conforme."
+
+    # Contrôler le réseau unique, l’absence de ports publiés et le retrait des variables de mot de passe.
+    - name: Vérifier la politique de sécurité du conteneur
+      ansible.builtin.assert:
+        that:
+          - not postgresql_runtime_info.container.HostConfig.Privileged
+          - >-
+            postgresql_runtime_info.container.HostConfig.PortBindings
+            | default({}, true) | length == 0
+          - >-
+            postgresql_runtime_info.container.NetworkSettings.Networks.keys()
+            | list == [postgresql_network_name]
+          - >-
+            postgresql_runtime_info.container.Config.Entrypoint
+            == ['/etc/postgresql/entrypoint.sh']
+          - >-
+            postgresql_runtime_info.container.Config.Env
+            | select('match', '^POSTGRES_PASSWORD(_FILE)?=')
+            | list | length == 0
+        fail_msg: "La politique de sécurité PostgreSQL n'est pas conforme."
+
+    # Exécuter psql avec le compte système postgres pour utiliser l’authentification locale peer.
+    - name: Vérifier les paramètres actifs de PostgreSQL
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - --user
+          - postgres
+          - "{{ postgresql_container_name }}"
+          - psql
+          - -X
+          - -w
+          - -U
+          - postgres
+          - -d
+          - postgres
+          - -Atqc
+          - "{{ item.query }}"
+      loop:
+        - query: "SELECT current_setting('server_version_num')::integer / 10000"
+          expected: "{{ postgresql_major_version }}"
+
+        - query: "SHOW password_encryption"
+          expected: "scram-sha-256"
+
+        - query: "SHOW data_directory"
+          expected: "{{ postgresql_pgdata }}"
+
+        - query: "SHOW config_file"
+          expected: "/etc/postgresql/postgresql.conf"
+
+        - query: "SHOW hba_file"
+          expected: "/etc/postgresql/pg_hba.conf"
+
+        - query: "SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL"
+          expected: "0"
+
+        - query: "SELECT pg_is_in_recovery()"
+          expected: "f"
+
+      loop_control:
+        label: "{{ item.query }}"
+      register: postgresql_sql_validation
+      changed_when: false
+      # Chaque commande doit réussir et sa sortie doit correspondre à la valeur attendue.
+      failed_when: >-
+        postgresql_sql_validation.rc != 0
+        or
+        postgresql_sql_validation.stdout | trim != item.expected | string
+
+    # Ici le succès du test exige un refus explicite de pg_hba.conf. Une autre panne ne suffit pas.
+    - name: Vérifier le rejet du compte postgres via TCP
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - --user
+          - postgres
+          - "{{ postgresql_container_name }}"
+          - psql
+          - -X
+          - -w
+          - -h
+          - 127.0.0.1
+          - -U
+          - postgres
+          - -d
+          - postgres
+          - -c
+          - "SELECT 1"
+      register: postgresql_tcp_admin_test
+      changed_when: false
+      failed_when: >-
+        postgresql_tcp_admin_test.rc == 0
+        or
+        'pg_hba.conf rejects connection' not in postgresql_tcp_admin_test.stderr

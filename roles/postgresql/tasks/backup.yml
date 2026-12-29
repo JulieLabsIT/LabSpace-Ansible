@@ -1,0 +1,100 @@
+---
+- name: Créer le répertoire des sauvegardes PostgreSQL
+  ansible.builtin.file:
+    path: "{{ postgresql_backup_directory }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Déployer le script de sauvegarde PostgreSQL
+  ansible.builtin.template:
+    src: labspace-postgresql-backup.sh.j2
+    dest: "{{ postgresql_backup_script }}"
+    owner: root
+    group: root
+    mode: "0700"
+    # bash -n vérifie la syntaxe du fichier temporaire sans lancer de sauvegarde.
+    validate: /usr/bin/bash -n %s
+
+
+# Installer le test de restauration sans le lancer. Son exécution reste manuelle.
+- name: Déployer le script de validation des sauvegardes PostgreSQL
+  ansible.builtin.template:
+    src: labspace-postgresql-restore-test.sh.j2
+    dest: /usr/local/sbin/labspace-postgresql-restore-test
+    owner: root
+    group: root
+    mode: "0700"
+    validate: "/usr/bin/bash -n %s"
+
+# Le service de sauvegarde appelle les notifications uniquement si cette option est active.
+- name: Configurer la supervision externe des sauvegardes
+  when: postgresql_backup_healthchecks_enabled | bool
+  block:
+
+    - name: Vérifier la déclaration du secret Healthchecks
+      ansible.builtin.assert:
+        that:
+          - vault_postgresql_backup_healthchecks_url is defined
+          - vault_postgresql_backup_healthchecks_url | trim | length > 0
+      no_log: true
+
+    - name: Créer le répertoire des secrets PostgreSQL
+      ansible.builtin.file:
+        path: "{{ postgresql_backup_healthchecks_secret_file | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Déployer le secret Healthchecks
+      ansible.builtin.copy:
+        content: "{{ vault_postgresql_backup_healthchecks_url | trim }}\n"
+        dest: "{{ postgresql_backup_healthchecks_secret_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      # Masquer aussi le contenu de l’URL secrète pendant --diff.
+      diff: false
+
+    - name: Déployer le script de notification des sauvegardes
+      ansible.builtin.template:
+        src: labspace-postgresql-backup-notify.sh.j2
+        dest: /usr/local/sbin/labspace-postgresql-backup-notify
+        owner: root
+        group: root
+        mode: "0700"
+        validate: "/usr/bin/bash -n %s"
+
+# Après une sauvegarde réussie, systemd appelle ce script en simulation ou en suppression réelle.
+- name: Déployer le script de rétention PostgreSQL
+  ansible.builtin.template:
+    src: labspace-postgresql-backup-retention.sh.j2
+    dest: /usr/local/sbin/labspace-postgresql-backup-retention
+    owner: root
+    group: root
+    mode: "0700"
+    validate: "/usr/bin/bash -n %s"
+
+- name: Déployer les unités systemd de sauvegarde PostgreSQL
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - labspace-postgresql-backup.service
+    - labspace-postgresql-backup.timer
+  register: postgresql_backup_units
+
+- name: Activer la planification des sauvegardes PostgreSQL
+  ansible.builtin.systemd_service:
+    name: labspace-postgresql-backup.timer
+    # Relire les unités modifiées et relancer le minuteur pour prendre en compte le calendrier.
+    daemon_reload: "{{ postgresql_backup_units.changed }}"
+    enabled: true
+    state: "{{ 'restarted' if postgresql_backup_units.changed else 'started' }}"
+  when: not ansible_check_mode
