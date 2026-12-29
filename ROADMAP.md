@@ -2,7 +2,7 @@
 
 [Accueil du projet](README.md) · [Changelog](CHANGELOG.md)
 
-**Dernière actualisation : 28 décembre 2026**
+**Dernière actualisation : 29 décembre 2026**
 
 ## Objectif
 
@@ -10,7 +10,7 @@ Pouvoir reconstruire, à partir d'une installation Ubuntu vierge, le socle syst�
 
 ### Avancement du socle Ansible
 
-**8 rôles sur 10 validés en V1 (80 %).**
+**Socle initial : 8 rôles sur 10 validés en V1.** Traefik et PostgreSQL disposent également d'une validation fonctionnelle sur Aegis ; la rétention PostgreSQL reste en simulation. La priorité opérationnelle est désormais ElpisDD.
 
 | Rôle | État | Périmètre de validation |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ Pouvoir reconstruire, à partir d'une installation Ubuntu vierge, le socle syst�
 | `bootstrap` | ⏳ À finaliser | Initialisation d'un VPS vierge. |
 | `audit` | ⏳ À développer | Contrôle indépendant de l'état et de la conformité. |
 
-Ce pourcentage mesure l'avancement des dix rôles du socle. Il ne couvre ni les applications, ni la migration des données, ni la validation de la reconstruction intégrale.
+Ce bilan porte uniquement sur les dix rôles du socle initial. Les services de production et la reconstruction complète sont suivis séparément.
 
 ## Phase 1 — Fondation Ansible
 
@@ -101,23 +101,45 @@ vps01 : ok=36 changed=0 unreachable=0 failed=0 skipped=1
 
 ## Phase 5 — Reverse proxy et services publics
 
-**État : prochaine étape opérationnelle**
+**État : Traefik et la page de maintenance opérationnels ; ElpisDD à migrer**
 
 ### Traefik
 
-- [ ] Définir le modèle de déploiement et la topologie réseau des conteneurs.
-- [ ] Préparer les réseaux et volumes nécessaires.
-- [ ] Définir les exceptions de pare-feu explicites pour HTTP et HTTPS, sans ouvrir les autres ports Docker.
-- [ ] Choisir et tester le chemin d'entrée IPv6 ; vérifier notamment le filtrage et la conservation de l'adresse cliente.
-- [ ] Configurer le domaine, la résolution DNS et les certificats TLS.
-- [ ] Limiter les privilèges du reverse proxy et son accès à l'API Docker.
-- [ ] Tester les connexions publiques IPv4/IPv6, les redirections et le renouvellement des certificats.
-- [ ] Vérifier la persistance et documenter le déploiement.
+- [x] Définir le modèle de déploiement et la topologie réseau des conteneurs.
+- [x] Préparer le réseau Docker proxy et le socket-proxy isolé.
+- [x] Définir les exceptions explicites pour HTTPS en IPv4, limitées aux plages Cloudflare, à l'IP de Traefik et au port d'origine.
+- [x] Configurer le DNS Cloudflare et les certificats Let's Encrypt wildcard via DNS-01, en staging puis en production.
+- [x] Limiter les privilèges du reverse proxy et son accès à l'API Docker.
+- [x] Appliquer TLS 1.3, SNI strict, deux politiques AOP personnalisées et le rejet des certificats clients absents ou non approuvés.
+- [x] Tester les sondes HTTPS des deux zones et la redirection HTTP vers HTTPS côté Cloudflare ; fermer la publication HTTP à l'origine.
+- [x] Publier la page de maintenance et vérifier le redémarrage de Traefik, du socket-proxy et du conteneur de maintenance.
+- [x] Vérifier l'idempotence du rôle Traefik.
+- [ ] Documenter le déploiement et vérifier le renouvellement des certificats en conditions réelles.
+- [ ] Surveiller la stabilité de l'IPv6 publique et décider si une entrée IPv6 directe à l'origine est nécessaire. Le trajet client–Cloudflare peut déjà utiliser IPv6 ; le trajet Cloudflare–Aegis observé utilise IPv4.
 
-### Migration d'ElpisDD
+### PostgreSQL 18 et sauvegardes
+
+- [x] Déployer l'image PostgreSQL personnalisée GHCR par digest avec authentification temporaire et suppression des identifiants.
+- [x] Créer le réseau interne `labspace-db` et conserver la base sans port publié.
+- [x] Déployer les configurations, le stockage persistant, les secrets et le service systemd.
+- [x] Vérifier la configuration active, les règles HBA, le rejet du compte postgres via TCP et la persistance de l'identifiant de cluster après reboot.
+- [x] Déployer une sauvegarde logique par base et des objets globaux, avec contrôle d'intégrité et publication atomique.
+- [x] Restaurer les archives dans une instance jetable et retrouver la donnée témoin.
+- [x] Déployer et vérifier le service de sauvegarde et le timer quotidien à 03:15 Europe/Paris.
+- [x] Superviser les sauvegardes via Healthchecks.io ; vérifier les signaux start et success.
+- [x] Déployer et simuler la politique de rétention de 14 jours, minimum trois sauvegardes.
+- [ ] Ajouter le verrou partagé au script de restauration et éprouver la suppression d'une archive expirée dans un environnement temporaire, puis activer la rétention.
+- [ ] Vérifier la livraison d'une alerte d'échec et le déclenchement nocturne réel.
+- [ ] Rejouer le rôle complet pour confirmer l'idempotence après la dernière extension.
+- [ ] Prévoir des restaurations périodiques et la surveillance de la capacité de stockage.
+
+**Critère de clôture :** sauvegarde et restauration éprouvées, rétention validée, alertes opérationnelles. L'externalisation est suivie dans la phase de reprise d'activité.
+
+### Migration d'ElpisDD — priorité immédiate
 
 - [ ] Faire l'inventaire des conteneurs, volumes, données et secrets à migrer.
-- [ ] Produire et vérifier les sauvegardes de la base PostgreSQL et des données applicatives.
+- [ ] Produire et vérifier les sauvegardes de la base ElpisDD et des données applicatives avant la migration.
+- [ ] Créer les rôles SQL et la base dédiés à ElpisDD ; attribuer le minimum de privilèges.
 - [ ] Déployer les images et services nécessaires sur Aegis.
 - [ ] Restaurer les données et tester l'application avant la bascule publique.
 - [ ] Prévoir un retour arrière en cas d'échec.
@@ -151,7 +173,9 @@ vps01 : ok=36 changed=0 unreachable=0 failed=0 skipped=1
 - [ ] Intégrer un audit Lynis et les contrôles d'intégrité pertinents.
 - [ ] Produire un rapport lisible sans modifier l'état du serveur.
 - [ ] Contrôler la conformité après redémarrage.
-- [ ] Prévoir une sonde IPv4/IPv6 depuis un point indépendant : disponibilité, latence, pertes, SSH/HTTPS et historique des incidents.
+- [x] Mettre en place une première supervision externe des tâches planifiées (Healthchecks.io pour la sauvegarde PostgreSQL).
+- [ ] Mettre en place Upptime via GitHub Actions pour surveiller les points d'entrée HTTPS publics, sans exposer de service supplémentaire.
+- [ ] Prévoir une sonde IPv4/IPv6 depuis un point indépendant : disponibilité, latence, pertes et historique des incidents.
 - [ ] Définir une politique d'alerte évitant les faux positifs lors d'une indisponibilité transitoire.
 
 **Critère de clôture :** l'audit détecte les écarts connus, distingue les incidents externes des erreurs de configuration et permet de contrôler le socle sans le modifier.
@@ -161,6 +185,8 @@ vps01 : ok=36 changed=0 unreachable=0 failed=0 skipped=1
 **État : à faire**
 
 - [ ] Vérifier les sauvegardes chiffrées des inventaires, du Vault, des clés et des données applicatives.
+- [ ] Externaliser les sauvegardes PostgreSQL chiffrées vers le bucket (niveau 2), puis prévoir une copie indépendante sur Aetherion v2 (niveau 3).
+- [ ] Tester la récupération d'une sauvegarde externalisée et définir les objectifs RPO/RTO adaptés.
 - [ ] Préparer un VPS de test ou une réinstallation planifiée, avec accès à la console de secours.
 - [ ] Exécuter le bootstrap et l'ensemble des playbooks nécessaires.
 - [ ] Vérifier la sécurité, le réseau, le tunnel WireGuard et Docker.
@@ -178,6 +204,8 @@ La reconstruction du système et la restauration des données sont deux procédu
 | --- | --- | --- |
 | Instabilité IPv6 publique d'Aegis | À surveiller | Sonde indépendante et diagnostic NDP/routage si les interruptions persistent. |
 | Déploiement sur Ubuntu vierge | Non éprouvé | Test complet de reconstruction. |
-| Filtrage Docker | V1 validée | Adapter et tester les exceptions lors de l'exposition de Traefik ; contrôler aussi les modes réseau hors bridges standards. |
+| Filtrage Docker | V1 validée, exception Traefik HTTPS testée | Contrôler les nouvelles exceptions et les modes réseau hors bridges standards. |
+| Rétention PostgreSQL | Simulation validée | Tester l'expiration et la suppression hors production ; activer après ajout du verrou partagé. |
+| Sauvegardes locales | Validées sur données témoins | Externaliser et tester la restauration des données applicatives après migration. |
 | Mises à jour de dépôts tiers | À définir | Déterminer la politique de maintenance des paquets et des images. |
 
