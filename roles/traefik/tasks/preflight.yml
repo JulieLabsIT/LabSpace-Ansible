@@ -9,3 +9,72 @@
   ansible.builtin.command: docker compose version
   changed_when: false
   check_mode: false
+
+# Le test mapping exige des dictionnaires que dict2items peut parcourir par nom.
+- name: Vérifier la déclaration des politiques AOP
+  ansible.builtin.assert:
+    that:
+      - traefik_aop_policies is mapping
+      - traefik_acme_probes is mapping
+
+# Une option vide est admise uniquement en l’absence de toute politique AOP.
+- name: Vérifier les politiques TLS des sondes
+  ansible.builtin.assert:
+    that:
+      - item.value.domain is defined
+      - item.value.tls_option is defined
+      - >-
+        item.value.tls_option in traefik_aop_policies
+        or (
+          item.value.tls_option == ""
+          and traefik_aop_policies | length == 0
+        )
+    fail_msg: "La politique TLS de {{ item.key }} est invalide."
+  loop: "{{ traefik_acme_probes | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when:
+    - traefik_acme_enabled
+    - traefik_acme_probe_enabled
+
+# Réserver default à Traefik et limiter les certificats aux fichiers .crt du dossier aop.
+- name: Vérifier les paramètres des politiques AOP
+  ansible.builtin.assert:
+    that:
+      - item.key is match('^[a-z0-9][a-z0-9-]*$')
+      - item.key != 'default'
+      - item.value is mapping
+      - item.value.zone is defined
+      - item.value.zone | length > 0
+      - item.value.ca_file is defined
+      - item.value.ca_file is match('^aop/[a-zA-Z0-9_.-]+[.]crt$')
+    fail_msg: "La politique AOP {{ item.key }} est invalide."
+  loop: "{{ traefik_aop_policies | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Vérifier les certificats des autorités AOP
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "{{ role_path }}/files/{{ item.value.ca_file }}"
+      - -noout
+      - -ext
+      - basicConstraints
+      - -checkend
+      - "0"
+  # Lire les certificats sur le poste de contrôle, là où le modèle TLS charge les fichiers.
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: traefik_aop_ca_check
+  # Refuser un certificat expiré, illisible ou dépourvu de la contrainte CA:TRUE.
+  failed_when: >-
+    traefik_aop_ca_check.rc != 0
+    or 'CA:TRUE' not in traefik_aop_ca_check.stdout
+  loop: "{{ traefik_aop_policies | dict2items }}"
+  loop_control:
+    label: "{{ item.value.zone }}"

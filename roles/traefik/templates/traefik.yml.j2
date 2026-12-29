@@ -5,6 +5,7 @@ global:
 
 entryPoints:
 
+{% if 80 in traefik_publish_ports %}
   web:
     address: ":80"
     forwardedHeaders:
@@ -20,6 +21,7 @@ entryPoints:
         allowEncodedPercent: false
         allowEncodedQuestionMark: false
         allowEncodedHash: false
+{% endif %}
 
   websecure:
     address: ":443"

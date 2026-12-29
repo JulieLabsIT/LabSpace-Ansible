@@ -19,11 +19,9 @@ traefik_proxy_ip_range: "172.30.0.128/25"
 # Adresse réservée au reverse proxy
 traefik_proxy_ipv4: "172.30.0.10"
 
-
 # Publication des ports HTTP et HTTPS
 # Restriction locale pendant la phase de validation.
 traefik_bind_ipv4: "127.0.0.1"
-
 
 # Gestion des certificats ACME
 # Activer le résolveur DNS Cloudflare et le montage des fichiers sensibles.
@@ -54,28 +52,21 @@ traefik_acme_storage_filename: >-
     else 'acme.json'
   }}
 
-# Routeur de validation temporaire
+# Routeurs de validation HTTPS et provisionnement ACME.
 traefik_acme_probe_enabled: false
-traefik_acme_probe_domain: ""
-
-
-# Liste des certificats ACME à provisionner.
-# Le modèle de la sonde attend un champ main et une liste sans par entrée.
-traefik_acme_certificate_domains: []
-
+# Chaque clé nomme un routeur. Sa valeur contient domain, tls_option et éventuellement certificate_domains.
+traefik_acme_probes: {}
 
 # Politique de sécurité TLS
 traefik_tls_min_version: VersionTLS12
 traefik_tls_sni_strict: false
 
-# Compose publie les ports 80 et 443 pour chaque adresse de cette liste.
+# Compose publie les ports de traefik_publish_ports pour chaque adresse de cette liste.
 traefik_bind_ipv4_addresses:
   - "{{ traefik_bind_ipv4 }}"
 
-
 # Proxys autorisés à transmettre les en-têtes X-Forwarded-*.
 traefik_forwarded_headers_trusted_ips: []
-
 
 # Journalisation des accès HTTP.
 # Le bloc accessLog du fichier statique peut inclure les requêtes des services internes.
@@ -87,3 +78,20 @@ traefik_access_log_internal: true
 traefik_access_log_headers:
   Cf-Connecting-Ip: keep
   Cf-Ray: keep
+
+# Politiques d'authentification mutuelle TLS.
+# Chaque politique possède sa propre autorité de confiance.
+# La clé sert de nom à l’option TLS. La valeur indique zone et ca_file, relatif à files/.
+traefik_aop_policies: {}
+
+# Ports TCP publiés par le reverse proxy.
+# Garder les ports sous forme d’entiers. Ajouter 80 active aussi le point d’entrée web.
+traefik_publish_ports:
+  - 443
+
+# Activer les contrôles de conformité après le déploiement.
+traefik_validate: true
+
+# Vérifications externes depuis le contrôleur Ansible.
+# En production, attendre une réponse HTTP 200 contenant OK pour chaque sonde active.
+traefik_validate_public_probes: false

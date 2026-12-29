@@ -1,0 +1,45 @@
+---
+- name: LabSpace - Déployer la page de maintenance
+  # Ce playbook cible tout le groupe vps. Utiliser --limit pour choisir le serveur.
+  hosts: vps
+  become: true
+  # Les chemins et le projet Compose sont connus sans collecter les informations du système.
+  gather_facts: false
+
+  vars:
+    maintenance_directory: /etc/labspace/compose/maintenance
+
+  tasks:
+    - name: Créer le répertoire du projet
+      ansible.builtin.file:
+        path: "{{ maintenance_directory }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Déployer les fichiers de maintenance
+      ansible.builtin.copy:
+        # La barre finale copie le contenu du dossier local dans le répertoire du projet.
+        src: "{{ playbook_dir }}/../services/maintenance/"
+        dest: "{{ maintenance_directory }}/"
+        owner: root
+        group: root
+        mode: "0644"
+      register: maintenance_files
+
+    # En simulation, la copie prévue ne crée pas encore le fichier sur le VPS.
+    - name: Vérifier la présence du fichier Compose
+      ansible.builtin.stat:
+        path: "{{ maintenance_directory }}/compose.yml"
+      register: maintenance_compose
+
+    - name: Déployer le conteneur de maintenance
+      community.docker.docker_compose_v2:
+        project_src: "{{ maintenance_directory }}"
+        state: present
+        # Télécharger l’image uniquement si elle est absente de la cible.
+        pull: missing
+        # Recréer le conteneur après une copie modifiée pour relire aussi les fichiers montés.
+        recreate: "{{ 'always' if maintenance_files.changed else 'auto' }}"
+      when: maintenance_compose.stat.exists

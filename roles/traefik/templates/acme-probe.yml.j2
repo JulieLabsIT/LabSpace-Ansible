@@ -1,10 +1,11 @@
 # {{ ansible_managed }}
 
-{% if traefik_acme_enabled and traefik_acme_probe_enabled %}
+{% if traefik_acme_enabled and traefik_acme_probe_enabled and traefik_acme_probes | length > 0 %}
 http:
   routers:
-    acme-probe:
-      rule: "Host(`{{ traefik_acme_probe_domain }}`) && Path(`/ping`)"
+{% for name, probe in traefik_acme_probes | dictsort %}
+    {{ name }}:
+      rule: "Host(`{{ probe.domain }}`) && Path(`/ping`)"
 
       entryPoints:
         - websecure
@@ -13,9 +14,12 @@ http:
 
       tls:
         certResolver: cloudflare
-{% if traefik_acme_certificate_domains | length > 0 %}
+{% if probe.tls_option | default('') | length > 0 %}
+        options: "{{ probe.tls_option }}@file"
+{% endif %}
+{% if probe.certificate_domains | default([]) | length > 0 %}
         domains:
-{% for domain in traefik_acme_certificate_domains %}
+{% for domain in probe.certificate_domains %}
           - main: "{{ domain.main }}"
             sans:
 {% for san in domain.sans %}
@@ -23,6 +27,8 @@ http:
 {% endfor %}
 {% endfor %}
 {% endif %}
+
+{% endfor %}
 {% else %}
 http: {}
 {% endif %}

@@ -1,0 +1,123 @@
+---
+# Contrôler séparément l’état courant de l’unité et son activation au démarrage.
+- name: Vérifier les services systemd Traefik
+  ansible.builtin.command:
+    argv:
+      - systemctl
+      - "{{ item }}"
+      - labspace-proxy.service
+  loop:
+    - is-active
+    - is-enabled
+  changed_when: false
+
+- name: Collecter les informations du conteneur Traefik
+  community.docker.docker_container_info:
+    name: traefik
+  register: traefik_runtime
+
+# Un conteneur démarré peut encore échouer à son contrôle de santé Docker.
+- name: Vérifier l'état du conteneur
+  ansible.builtin.assert:
+    that:
+      - traefik_runtime.exists
+      - traefik_runtime.container.State.Running
+      - traefik_runtime.container.State.Health.Status == "healthy"
+    fail_msg: "Le conteneur Traefik n'est pas opérationnel."
+
+# Convertir les ports en clés Docker comme 443/tcp et comparer les listes sans tenir compte de l’ordre.
+- name: Vérifier l'adresse IP et les ports publiés
+  ansible.builtin.assert:
+    that:
+      - >-
+        traefik_runtime.container.NetworkSettings.Networks[
+          traefik_proxy_network
+        ].IPAddress == traefik_proxy_ipv4
+      - >-
+        (traefik_runtime.container.HostConfig.PortBindings.keys()
+         | list | sort)
+        ==
+        (traefik_publish_ports
+         | map('string')
+         | map('regex_replace', '$', '/tcp')
+         | list | sort)
+    fail_msg: "La configuration réseau Traefik n'est pas conforme."
+
+- name: Vérifier les adresses de publication
+  ansible.builtin.assert:
+    that:
+      - >-
+        (traefik_bindings | map(attribute='HostIp') | list | sort)
+        ==
+        (traefik_bind_ipv4_addresses | sort)
+      - >-
+        (traefik_bindings | map(attribute='HostPort') | unique | list)
+        ==
+        [item | string]
+    fail_msg: "La publication du port {{ item }} n'est pas conforme."
+  vars:
+    # Pour le port courant, récupérer toutes les associations entre IP et port de l’hôte.
+    traefik_bindings: >-
+      {{ traefik_runtime.container.HostConfig.PortBindings[
+           (item | string) ~ '/tcp'
+         ] }}
+  loop: "{{ traefik_publish_ports }}"
+
+# Tester directement le VPS sans passer par Cloudflare. --resolve conserve le nom TLS de la sonde.
+- name: Vérifier le rejet des clients sans certificat
+  ansible.builtin.command:
+    argv:
+      - curl
+      - -fsS
+      - --noproxy
+      - "*"
+      - --connect-timeout
+      - "5"
+      - --max-time
+      - "10"
+      - --resolve
+      - "{{ item.value.domain }}:443:127.0.0.1"
+      - "https://{{ item.value.domain }}/ping"
+  register: traefik_mtls_validation
+  changed_when: false
+  # Une simple erreur réseau ne suffit pas. Le client doit signaler que le certificat est requis.
+  failed_when: >-
+    traefik_mtls_validation.rc == 0
+    or 'certificate required' not in
+       (traefik_mtls_validation.stderr | lower)
+  loop: "{{ traefik_acme_probes | dict2items }}"
+  loop_control:
+    label: "{{ item.value.domain }}"
+  when:
+    - traefik_acme_enabled
+    - traefik_acme_probe_enabled
+    - traefik_acme_environment == 'production'
+    - item.value.tls_option in traefik_aop_policies
+    - "'127.0.0.1' in traefik_bind_ipv4_addresses"
+
+# Depuis le contrôleur, vérifier le parcours public complet sans suivre de redirection.
+- name: Vérifier les sondes HTTPS publiques
+  ansible.builtin.uri:
+    url: "https://{{ item.value.domain }}/ping"
+    status_code: 200
+    return_content: true
+    validate_certs: true
+    follow_redirects: none
+    use_proxy: false
+    timeout: 15
+  # Ici localhost désigne le poste Ansible, tandis que le curl précédent tourne sur le VPS.
+  delegate_to: localhost
+  become: false
+  register: traefik_public_probe
+  changed_when: false
+  failed_when: >-
+    (traefik_public_probe.status | default(-1)) != 200
+    or (traefik_public_probe.content | default('') | trim) != 'OK'
+  loop: "{{ traefik_acme_probes | dict2items }}"
+  loop_control:
+    label: "{{ item.value.domain }}"
+  when:
+    - traefik_acme_enabled
+    - traefik_acme_probe_enabled
+    - traefik_validate_public_probes
+    - traefik_acme_environment == 'production'

@@ -8,7 +8,8 @@ Exécute les commandes depuis la **racine du dépôt** pour utiliser [ansible.cf
 4. [Configurer les mises à jour et Ubuntu Pro](updates.md) pour comprendre le rôle `updates` et le tester sur un VPS.
 5. [Configurer WireGuard, UFW et la route de retour](wireguard.md) pour relier le VPS au réseau local.
 6. [Installer et vérifier Docker](docker.md) pour préparer les interfaces, le filtrage et les contrôles du moteur.
-7. [Déployer Traefik et configurer HTTPS](traefik.md) avec Docker, Cloudflare et ACME.
+7. [Déployer Traefik et configurer HTTPS](traefik.md) avec Docker, Cloudflare, ACME et les contrôles AOP.
+8. [Déployer la page de maintenance](maintenance.md) et vérifier le comportement du routeur de secours.
 
 ## Quel fichier modifier ?
 

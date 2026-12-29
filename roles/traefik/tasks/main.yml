@@ -19,3 +19,10 @@
 
     - name: Configurer le service systemd
       ansible.builtin.import_tasks: systemd.yml
+
+    # Contrôler les services réels après leur démarrage. La simulation ignore ces vérifications.
+    - name: Valider le déploiement Traefik
+      ansible.builtin.import_tasks: validation.yml
+      when:
+        - traefik_validate
+        - not ansible_check_mode

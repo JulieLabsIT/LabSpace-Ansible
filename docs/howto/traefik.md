@@ -20,6 +20,7 @@ Voici un exemple pour un **nouvel hôte de test** dans `inventories/production/h
 
 ```yaml
 traefik_manage: true
+traefik_publish_ports: [443]
 traefik_bind_ipv4_addresses:
   - "127.0.0.1"
 traefik_proxy_ipv4: "172.30.0.10"
@@ -28,9 +29,11 @@ traefik_acme_enabled: false
 
 | Paramètre | Rôle |
 | --- | --- |
-| `traefik_bind_ipv4_addresses` | Adresses du VPS sur lesquelles Compose publie les ports TCP 80 et 443. La boucle locale limite les essais au VPS. |
+| `traefik_bind_ipv4_addresses` | Adresses du VPS sur lesquelles Compose publie les ports de `traefik_publish_ports`. La boucle locale limite les essais au VPS. |
 | `traefik_proxy_ipv4` | Adresse fixe du conteneur sur le réseau Docker `proxy`. Elle sert aussi de destination après traduction dans les exceptions Docker. |
 | `traefik_forwarded_headers_trusted_ips` | Adresses des proxys auxquels Traefik fait confiance pour les en-têtes transférés. Ce réglage ne crée aucune règle réseau. |
+
+Par défaut, seul le port 443 est publié. Pour ajouter HTTP, définis `traefik_publish_ports: [80, 443]` avec des entiers. Le modèle active alors le point d’entrée `web`. La redirection HTTP vers HTTPS reste à configurer séparément.
 
 Le [rôle réseau](../../roles/traefik/tasks/network.yml) réserve par défaut la plage dynamique `172.30.0.128/25` dans le réseau `172.30.0.0/24`. L’adresse fixe `172.30.0.10` reste en dehors de cette plage. Si un réseau `proxy` existe avec des paramètres différents, le rôle s’arrête. Examine alors `sudo docker network inspect proxy` et les conteneurs connectés avant de planifier une migration.
 
@@ -47,11 +50,14 @@ traefik_acme_enabled: true
 traefik_acme_environment: staging
 traefik_acme_email: admin@example.org
 traefik_acme_probe_enabled: true
-traefik_acme_probe_domain: test.example.org
-traefik_acme_certificate_domains:
-  - main: example.org
-    sans:
-      - "*.example.org"
+traefik_acme_probes:
+  test-web:
+    domain: test.example.org
+    tls_option: ""
+    certificate_domains:
+      - main: example.org
+        sans:
+          - "*.example.org"
 ```
 
 Crée le bloc Vault sur le poste de contrôle si le jeton n’existe pas encore.
@@ -62,9 +68,34 @@ ansible-vault encrypt_string --ask-vault-pass --name vault_traefik_cloudflare_dn
 
 Place le bloc chiffré dans les [variables privées de l’hôte](inventaire.md). Les [tâches ACME](../../roles/traefik/tasks/acme.yml) écrivent le jeton déchiffré sur la cible dans un fichier réservé à root, en mode `0600`. Compose le monte comme secret. Évite de partager ce fichier ou le contenu des fichiers ACME.
 
-La [sonde](../../roles/traefik/templates/acme-probe.yml.j2) associe le nom demandé au chemin HTTPS `/ping` et utilise le résolveur Cloudflare. La liste des domaines est consommée par cette sonde. Si elle est désactivée, le modèle produit `http: {}`. Pour demander un certificat sans la sonde, il faut un autre routeur utilisant le résolveur.
+Le [modèle des sondes](../../roles/traefik/templates/acme-probe.yml.j2) crée un routeur HTTPS par entrée de `traefik_acme_probes`. Le nom de la clé identifie le routeur. Chaque routeur associe son domaine au chemin `/ping` et utilise le résolveur Cloudflare. La liste facultative `certificate_domains` appartient désormais à chaque sonde. Si tu migres une ancienne configuration, remplace `traefik_acme_probe_domain` et `traefik_acme_certificate_domains` par cette structure.
 
-Après validation de l’essai, utilise `production` pour demander les certificats de production. Les environnements utilisent respectivement `acme-staging.json` et `acme.json`. Désactive la sonde temporaire une fois les routeurs applicatifs configurés et vérifiés.
+Après validation, utilise `production` pour demander les certificats de production. Les environnements utilisent respectivement `acme-staging.json` et `acme.json`. Désactiver les sondes retire leurs routeurs et leurs contrôles. Les routeurs applicatifs doivent alors déclarer leurs propres demandes de certificats.
+
+### Authentifier Cloudflare auprès du VPS
+
+Avec **Authenticated Origin Pulls (AOP)**, Traefik exige un certificat client sur les routeurs associés à une politique. Le certificat serveur obtenu par ACME permet au client de vérifier le serveur. Le certificat client présenté par Cloudflare permet au serveur de vérifier son interlocuteur.
+
+L’exemple précédent avec `tls_option: ""` convient uniquement si aucune politique AOP n’est déclarée. Pour le [service de maintenance](maintenance.md), voici un exemple à intégrer aux variables existantes. Conserve les autres politiques et sondes de l’hôte.
+
+```yaml
+traefik_aop_policies:
+  cloudflare-aop-elpis:
+    zone: gardiens-elpis.fr
+    ca_file: aop/gardiens-elpis.fr-ca.crt
+
+traefik_acme_probes:
+  elpis:
+    domain: gardiens-elpis.fr
+    tls_option: cloudflare-aop-elpis
+    certificate_domains:
+      - main: gardiens-elpis.fr
+        sans: ["*.gardiens-elpis.fr"]
+```
+
+Le [précontrôle](../../roles/traefik/tasks/preflight.yml) attend un nom de politique en minuscules, chiffres et tirets, sans tiret initial. Le nom `default` est réservé. OpenSSL lit le certificat public sous [files/aop](../../roles/traefik/files/aop) sur le poste Ansible, même en simulation. Il vérifie l’expiration et la présence de `CA:TRUE`. Le [modèle TLS](../../roles/traefik/templates/tls.yml.j2) intègre ensuite le certificat à l’option nommée. Le champ `zone` identifie la politique dans les contrôles. C’est la référence `tls_option` du routeur qui applique la politique.
+
+Vérifie que Cloudflare présente un certificat client correspondant à cette autorité avant d’activer la politique. Le rôle ne configure pas ce réglage chez Cloudflare. Le jeton utilisé pour le défi DNS ne remplace pas ce certificat.
 
 ## 4. Simuler puis déployer
 
@@ -103,11 +134,22 @@ Le contrôle interne vérifie le processus. Pour tester la sonde HTTPS, utilise 
 openssl s_client -connect 127.0.0.1:443 -servername test.example.org </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates
 ```
 
-En production, vérifie aussi la réponse HTTP avec validation du certificat.
+En production, pour une sonde **sans AOP**, cette requête locale doit renvoyer `OK`. Adapte le nom à la sonde choisie.
 
 ```bash
 curl --resolve test.example.org:443:127.0.0.1 https://test.example.org/ping
 ```
+
+### Comprendre les validations automatiques
+
+Avec `traefik_validate: true` par défaut, les [contrôles après déploiement](../../roles/traefik/tasks/validation.yml) vérifient systemd, l’état `healthy` du conteneur, son IP et les associations exactes des ports et adresses Docker. Ils sont ignorés en simulation. Deux contrôles supplémentaires concernent les sondes ACME actives en production.
+
+| Origine du test | Condition | Résultat attendu |
+| --- | --- | --- |
+| VPS, accès direct sur `127.0.0.1` | L’adresse est publiée et la sonde utilise une politique AOP | Le client sans certificat est refusé avec le message `certificate required`. Une erreur de connexion seule échoue au contrôle. |
+| Poste Ansible, URL publique du domaine | `traefik_validate_public_probes: true` | HTTPS valide, statut 200 sans redirection et contenu `OK` après suppression des espaces autour de la réponse. |
+
+Le contrôle public est désactivé par défaut. Pour une sonde AOP, vérifie que le DNS public passe bien par le proxy autorisé. Un refus direct et une réponse publique réussie sont alors les deux résultats recherchés.
 
 ### Lire les journaux d’accès
 

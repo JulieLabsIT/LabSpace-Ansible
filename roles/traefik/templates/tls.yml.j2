@@ -5,4 +5,16 @@ tls:
     default:
       minVersion: "{{ traefik_tls_min_version }}"
       sniStrict: {{ traefik_tls_sni_strict | bool | lower }}
-      
+
+{% for name, policy in traefik_aop_policies | dictsort %}
+    {{ name }}:
+      minVersion: "{{ traefik_tls_min_version }}"
+      sniStrict: {{ traefik_tls_sni_strict | bool | lower }}
+
+      clientAuth:
+        clientAuthType: RequireAndVerifyClientCert
+        caFiles:
+          - |
+{{ lookup('ansible.builtin.file', role_path ~ '/files/' ~ policy.ca_file) | indent(12, true) }}
+
+{% endfor %}

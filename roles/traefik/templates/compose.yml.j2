@@ -35,8 +35,9 @@ services:
 
     ports:
 {% for address in traefik_bind_ipv4_addresses %}
-      - "{{ address }}:80:80"
-      - "{{ address }}:443:443"
+{% for port in traefik_publish_ports %}
+      - "{{ address }}:{{ port }}:{{ port }}"
+{% endfor %}
 {% endfor %}
 
 {% if traefik_acme_enabled %}
