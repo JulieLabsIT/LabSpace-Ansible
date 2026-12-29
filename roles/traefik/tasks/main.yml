@@ -1,0 +1,21 @@
+---
+- name: Déployer le reverse proxy Traefik
+  # Les imports héritent de cette condition. Un hôte désactivé ignore aussi les prérequis.
+  when: traefik_manage
+  block:
+
+    - name: Vérifier les prérequis
+      ansible.builtin.import_tasks: preflight.yml
+
+    - name: Configurer le réseau Docker
+      ansible.builtin.import_tasks: network.yml
+
+    # La préparation des certificats possède sa propre condition dans acme.yml.
+    - name: Préparer ACME
+      ansible.builtin.import_tasks: acme.yml
+
+    - name: Configurer Traefik
+      ansible.builtin.import_tasks: configure.yml
+
+    - name: Configurer le service systemd
+      ansible.builtin.import_tasks: systemd.yml

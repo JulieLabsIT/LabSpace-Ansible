@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+
+tls:
+  options:
+    default:
+      minVersion: "{{ traefik_tls_min_version }}"
+      sniStrict: {{ traefik_tls_sni_strict | bool | lower }}
+      

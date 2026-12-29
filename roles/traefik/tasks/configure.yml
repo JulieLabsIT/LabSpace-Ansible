@@ -1,0 +1,73 @@
+---
+- name: Créer le répertoire du projet Traefik
+  ansible.builtin.file:
+    path: "{{ traefik_project_directory }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Vérifier la présence du répertoire Traefik
+  ansible.builtin.stat:
+    path: "{{ traefik_project_directory }}"
+  register: traefik_config_directory
+
+- name: Déployer les fichiers de configuration Traefik
+  # En simulation, la création prévue du dossier ne suffit pas pour y déposer des fichiers.
+  when: traefik_config_directory.stat.exists
+  block:
+    - name: Créer le répertoire de configuration dynamique
+      ansible.builtin.file:
+        path: "{{ traefik_project_directory }}/dynamic"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Vérifier le répertoire de configuration dynamique
+      ansible.builtin.stat:
+        path: "{{ traefik_project_directory }}/dynamic"
+      register: traefik_dynamic_directory
+
+    # Quand la sonde est désactivée, le modèle produit une configuration HTTP vide.
+    - name: Déployer le routeur de validation ACME
+      ansible.builtin.template:
+        src: acme-probe.yml.j2
+        dest: "{{ traefik_project_directory }}/dynamic/acme-probe.yml"
+        owner: root
+        group: root
+        mode: "0644"
+      when: traefik_dynamic_directory.stat.exists
+
+    # Traefik surveille le répertoire dynamique pour relire les changements TLS.
+    - name: Déployer la politique de sécurité TLS
+      ansible.builtin.template:
+        src: tls.yml.j2
+        dest: "{{ traefik_project_directory }}/dynamic/tls.yml"
+        owner: root
+        group: root
+        mode: "0644"
+      when: traefik_dynamic_directory.stat.exists
+
+    - name: Déployer la configuration statique Traefik
+      ansible.builtin.template:
+        src: traefik.yml.j2
+        dest: "{{ traefik_project_directory }}/traefik.yml"
+        owner: root
+        group: root
+        mode: "0644"
+      register: traefik_static_config
+
+    - name: Déployer la configuration Docker Compose
+      ansible.builtin.template:
+        src: compose.yml.j2
+        dest: "{{ traefik_project_directory }}/compose.yml"
+        owner: root
+        group: root
+        mode: "0640"
+        # Vérifier le fichier temporaire %s avec Compose avant de remplacer le fichier du projet.
+        validate: >-
+          /usr/bin/docker compose
+          --project-directory {{ traefik_project_directory }}
+          -f %s config --quiet
+      register: traefik_compose_config

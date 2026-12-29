@@ -53,14 +53,34 @@ Lors du premier passage, le nouveau dépôt n’est pas encore utilisable en sim
 | [Installation](../../roles/docker/tasks/install.yml) | Demande la présence des paquets. `policy_rc_d: 101` empêche le démarrage automatique pendant cette étape. APT doit pouvoir installer les paquets sans suppression. |
 | [Configuration](../../roles/docker/tasks/configure.yml) | Fait vérifier le fichier temporaire par `dockerd --validate` avant son remplacement. Le pilote de journaux `local` utilise une rotation de cinq fichiers de 20 Mo par défaut. |
 | [Filtrage](../../roles/docker/tasks/firewall.yml) | Dépose le script et une surcharge systemd. `ExecStartPre` exécute le script avant chaque démarrage du démon. |
-| [Mise en service](../../roles/docker/tasks/service.yml) | Active containerd, le socket et Docker. Si le JSON, le script ou la surcharge change, la tâche demande un redémarrage de Docker. |
+| [Mise en service](../../roles/docker/tasks/service.yml) | Active containerd, le socket et Docker. Le JSON ou la surcharge systemd déclenchent un redémarrage en cas de changement. Si seul le script change, le rôle l’exécute directement. |
 | [Validation](../../roles/docker/tasks/validation.yml) | Vérifie les unités systemd, la configuration, les options de sécurité, le pont par défaut et les règles IPv4 et IPv6. |
 
 ### Comment lire le filtrage
 
 Les valeurs par défaut utilisent `127.0.0.1` pour la publication de ports sans adresse explicite sur les ponts concernés. Le [script de filtrage](../../roles/docker/templates/labspace-docker-firewall.sh.j2) traite séparément le trafic transféré vers les ponts Docker. Il s’ajoute à la [gestion UFW](wireguard.md).
 
-Le chemin attendu est `FORWARD → DOCKER-USER → LABSPACE-DOCKER`. Dans cette dernière chaîne, les flux établis ou associés reviennent à la chaîne appelante. Pour chaque interface déclarée, les autres paquets à destination de `docker0` ou d’un pont dont le nom commence par `br-` sont rejetés silencieusement. Le reste revient à la chaîne appelante pour poursuivre le filtrage.
+Le chemin attendu est `FORWARD → DOCKER-USER → LABSPACE-DOCKER`. Dans cette dernière chaîne, les flux établis ou associés reviennent à la chaîne appelante. Les exceptions IPv4 décrites ci-dessous sont examinées ensuite. Pour chaque interface déclarée, les paquets restants à destination de `docker0` ou d’un pont dont le nom commence par `br-` sont rejetés silencieusement. Le reste revient à la chaîne appelante pour poursuivre le filtrage.
+
+### Autoriser un flux IPv4 vers Traefik
+
+Dans `host_vars`, déclare explicitement `docker_firewall_ingress_interfaces`. Pour ouvrir une exception, adapte cet exemple fictif aux adresses de ton infrastructure.
+
+```yaml
+docker_firewall_ingress_interfaces: [eth0, wg0]
+docker_firewall_ipv4_exceptions:
+  - interface: eth0
+    sources: ["192.0.2.0/24"]
+    original_destination: "203.0.113.10"
+    destination: "172.30.0.10"
+    ports: [80, 443]
+```
+
+Le rôle génère deux règles dans cet exemple, une par port TCP. La destination d’origine est l’adresse du VPS avant traduction. La destination après traduction est l’IP fixe du conteneur [Traefik](traefik.md). Les règles vérifient le même port avant et après traduction et ciblent les ponts `br-+`. Une correspondance rend la main à `DOCKER-USER` avec `RETURN`. Les autres contrôles de la machine continuent de s’appliquer.
+
+Ces exceptions ne concernent ni IPv6 ni `docker0`. La liste ordonnée sert à la fois au script et au contrôle final. Le rôle normalise le suffixe `/32` de la destination d’origine avant comparaison.
+
+**Limite observée avec Ansible Core 2.20.1** — Avec une liste d’exceptions vide, le rendu local des boucles Jinja a produit une valeur nulle. L’appel à `splitlines()` a alors empêché la génération du script. Si tu rencontres cette erreur, conserve la politique prévue et corrige le traitement de la liste vide avant le déploiement. N’ajoute pas d’autorisation artificielle.
 
 **Inclure `wg0` filtre aussi les nouvelles connexions provenant du VPN vers ces ponts.** Si un service doit être joignable depuis le tunnel, vérifie son adresse de publication et le chemin réseau avant de modifier les règles.
 

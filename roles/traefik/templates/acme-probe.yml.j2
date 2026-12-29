@@ -1,0 +1,28 @@
+# {{ ansible_managed }}
+
+{% if traefik_acme_enabled and traefik_acme_probe_enabled %}
+http:
+  routers:
+    acme-probe:
+      rule: "Host(`{{ traefik_acme_probe_domain }}`) && Path(`/ping`)"
+
+      entryPoints:
+        - websecure
+
+      service: ping@internal
+
+      tls:
+        certResolver: cloudflare
+{% if traefik_acme_certificate_domains | length > 0 %}
+        domains:
+{% for domain in traefik_acme_certificate_domains %}
+          - main: "{{ domain.main }}"
+            sans:
+{% for san in domain.sans %}
+              - "{{ san }}"
+{% endfor %}
+{% endfor %}
+{% endif %}
+{% else %}
+http: {}
+{% endif %}

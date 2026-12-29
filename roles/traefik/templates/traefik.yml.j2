@@ -1,0 +1,92 @@
+# {{ ansible_managed }}
+
+global:
+  aliasHeadersStrategy: reject
+
+entryPoints:
+
+  web:
+    address: ":80"
+    forwardedHeaders:
+      insecure: false
+      trustedIPs: {{ traefik_forwarded_headers_trusted_ips | to_json }}
+
+    http:
+      encodedCharacters:
+        allowEncodedSlash: false
+        allowEncodedBackSlash: false
+        allowEncodedNullCharacter: false
+        allowEncodedSemicolon: false
+        allowEncodedPercent: false
+        allowEncodedQuestionMark: false
+        allowEncodedHash: false
+
+  websecure:
+    address: ":443"
+    forwardedHeaders:
+      insecure: false
+      trustedIPs: {{ traefik_forwarded_headers_trusted_ips | to_json }}
+
+    http:
+      encodedCharacters:
+        allowEncodedSlash: false
+        allowEncodedBackSlash: false
+        allowEncodedNullCharacter: false
+        allowEncodedSemicolon: false
+        allowEncodedPercent: false
+        allowEncodedQuestionMark: false
+        allowEncodedHash: false
+
+providers:
+  docker:
+    endpoint: "tcp://socket-proxy:2375"
+    exposedByDefault: false
+    network: "{{ traefik_proxy_network }}"
+
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+{% if traefik_acme_enabled %}
+certificatesResolvers:
+  cloudflare:
+    acme:
+      email: "{{ traefik_acme_email }}"
+      storage: "/acme/{{ traefik_acme_storage_filename }}"
+      caServer: "{{ traefik_acme_ca_servers[traefik_acme_environment] }}"
+
+      dnsChallenge:
+        provider: cloudflare
+        resolvers:
+          - "1.1.1.1:53"
+          - "1.0.0.1:53"
+{% endif %}
+
+ping: {}
+
+log:
+  level: INFO
+
+{% if traefik_access_log_enabled %}
+accessLog:
+  format: {{ traefik_access_log_format }}
+  addInternals: {{ traefik_access_log_internal | bool | lower }}
+
+  fields:
+    defaultMode: keep
+
+    names:
+      ClientUsername: drop
+
+    queryParameters:
+      defaultMode: drop
+
+    headers:
+      defaultMode: drop
+{% if traefik_access_log_headers | length > 0 %}
+      names:
+{% for header, mode in traefik_access_log_headers.items() %}
+        {{ header }}: {{ mode }}
+{% endfor %}
+{% endif %}
+{% endif %}

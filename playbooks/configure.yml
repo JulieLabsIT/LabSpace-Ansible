@@ -1,4 +1,5 @@
 ---
+
 - name: LabSpace - Configuration des VPS
   # La cible effective est l’intersection du groupe vps et de la sélection --limit.
   hosts: vps

@@ -1,0 +1,85 @@
+# {{ ansible_managed }}
+
+name: labspace-traefik
+
+services:
+
+  socket-proxy:
+    image: "{{ traefik_socket_proxy_image }}"
+    restart: unless-stopped
+
+    environment:
+      CONTAINERS: "1"
+      NETWORKS: "1"
+      EVENTS: "1"
+      PING: "1"
+      VERSION: "1"
+      POST: "0"
+
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+    security_opt:
+      - no-new-privileges:true
+
+    networks:
+      - docker-api
+
+  traefik:
+    image: "{{ traefik_image }}"
+    container_name: traefik
+    restart: unless-stopped
+
+    depends_on:
+      - socket-proxy
+
+    ports:
+{% for address in traefik_bind_ipv4_addresses %}
+      - "{{ address }}:80:80"
+      - "{{ address }}:443:443"
+{% endfor %}
+
+{% if traefik_acme_enabled %}
+    environment:
+      CF_DNS_API_TOKEN_FILE: /run/secrets/cloudflare_dns_api_token
+
+    secrets:
+      - cloudflare_dns_api_token
+{% endif %}
+
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./dynamic:/etc/traefik/dynamic:ro
+{% if traefik_acme_enabled %}
+      - "{{ traefik_acme_storage_directory }}:/acme"
+{% endif %}
+
+    security_opt:
+      - no-new-privileges:true
+
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    networks:
+      proxy:
+        ipv4_address: "{{ traefik_proxy_ipv4 }}"
+      docker-api: {}
+
+networks:
+
+  proxy:
+    name: "{{ traefik_proxy_network }}"
+    external: true
+
+  docker-api:
+    internal: true
+
+{% if traefik_acme_enabled %}
+secrets:
+  cloudflare_dns_api_token:
+    file: "{{ traefik_cloudflare_token_path }}"
+{% endif %}

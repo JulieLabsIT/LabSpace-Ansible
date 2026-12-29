@@ -1,0 +1,12 @@
+---
+- name: LabSpace - Déploiement du reverse proxy
+  # Ce playbook se lance séparément après la mise en service de Docker sur les VPS.
+  hosts: vps
+  gather_facts: true
+  become: true
+
+  roles:
+    # Le tag sélectionne le rôle. La variable traefik_manage active ses tâches par hôte.
+    - role: traefik
+      tags:
+        - traefik

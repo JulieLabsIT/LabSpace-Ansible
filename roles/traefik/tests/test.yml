@@ -1,0 +1,7 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Ce test cible la machine locale. Le rôle reste inactif avec les valeurs par défaut.
+- hosts: localhost
+  remote_user: root
+  roles:
+    - roles/traefik

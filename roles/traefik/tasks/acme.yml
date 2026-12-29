@@ -1,0 +1,69 @@
+---
+- name: Préparer les certificats ACME
+  # Ce bloc prépare les fichiers. Traefik demandera les certificats au démarrage d’un routeur compatible.
+  when: traefik_acme_enabled
+  block:
+    - name: Vérifier l'adresse email ACME
+      ansible.builtin.assert:
+        that:
+          - traefik_acme_email is defined
+          - traefik_acme_email is match('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        fail_msg: "L'adresse email ACME est invalide."
+
+    - name: Vérifier la présence du jeton Cloudflare
+      ansible.builtin.assert:
+        that:
+          - vault_traefik_cloudflare_dns_token is defined
+          - vault_traefik_cloudflare_dns_token | default('') | length > 0
+        fail_msg: "Le jeton Cloudflare est absent."
+      # Masquer le résultat du contrôle portant sur la valeur du jeton.
+      no_log: true
+
+    - name: Créer les répertoires sensibles
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - "{{ traefik_acme_storage_directory }}"
+        - "{{ traefik_acme_secret_directory }}"
+
+    - name: Vérifier le répertoire des certificats
+      ansible.builtin.stat:
+        path: "{{ traefik_acme_storage_directory }}"
+      register: traefik_acme_storage_stat
+
+    - name: Vérifier le répertoire des secrets
+      ansible.builtin.stat:
+        path: "{{ traefik_acme_secret_directory }}"
+      register: traefik_acme_secret_stat
+
+    - name: Préparer les fichiers de stockage ACME
+      ansible.builtin.file:
+        path: "{{ traefik_acme_storage_directory }}/{{ item }}"
+        # Créer les fichiers absents et préserver les dates des fichiers existants pour éviter les faux changements.
+        state: touch
+        owner: root
+        group: root
+        mode: "0600"
+        access_time: preserve
+        modification_time: preserve
+      loop:
+        - acme-staging.json
+        - acme.json
+      when: traefik_acme_storage_stat.stat.exists
+
+    - name: Déployer le jeton API Cloudflare
+      ansible.builtin.copy:
+        content: "{{ vault_traefik_cloudflare_dns_token }}"
+        dest: "{{ traefik_cloudflare_token_path }}"
+        owner: root
+        group: root
+        mode: "0600"
+      register: traefik_cloudflare_token_deploy
+      no_log: true
+      # Ne jamais afficher le contenu du jeton lors d’une comparaison avec --diff.
+      diff: false
+      when: traefik_acme_secret_stat.stat.exists

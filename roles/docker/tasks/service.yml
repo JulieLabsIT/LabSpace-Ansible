@@ -1,8 +1,9 @@
 ---
 - name: Mettre en service Docker
-  # Éviter de simuler la gestion de services encore absents lors de la première installation.
+  # En simulation, attendre la présence effective du démon pour gérer les services.
   when: not ansible_check_mode or docker_daemon_binary.stat.exists
   block:
+
     - name: Activer et démarrer containerd
       ansible.builtin.systemd_service:
         name: containerd.service
@@ -18,14 +19,25 @@
       ansible.builtin.systemd_service:
         name: docker.service
         enabled: true
-        # Un changement du JSON, du script ou de la surcharge impose un redémarrage. Sinon, assurer le démarrage.
+        # Un changement de configuration du démon ou de surcharge systemd déclenche le redémarrage.
         state: >-
           {{
             'restarted'
             if (
               docker_daemon_config_deploy.changed | default(false)
-              or docker_firewall_script_deploy.changed | default(false)
               or docker_firewall_systemd.changed | default(false)
             )
             else 'started'
           }}
+
+    # Si seul le script change, l’exécuter directement. En cas de redémarrage, ExecStartPre s’en charge.
+    - name: Appliquer les nouvelles règles de filtrage Docker
+      ansible.builtin.command:
+        argv:
+          - /usr/local/sbin/labspace-docker-firewall
+
+      when:
+        - not ansible_check_mode
+        - docker_firewall_script_deploy.changed | default(false)
+        - not (docker_daemon_config_deploy.changed | default(false))
+        - not (docker_firewall_systemd.changed | default(false))

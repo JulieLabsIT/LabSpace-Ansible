@@ -1,0 +1,89 @@
+---
+# Avec false, ignorer le rôle et laisser le déploiement existant en place.
+traefik_manage: false
+
+# Répertoire de travail de Docker Compose utilisé par l’unité systemd.
+traefik_project_directory: /etc/labspace/compose/01-traefik
+
+# Images Docker
+traefik_image: "traefik:v3.8.3"
+traefik_socket_proxy_image: "tecnativa/docker-socket-proxy:3.4"
+
+# Réseau Docker
+traefik_proxy_network: proxy
+traefik_proxy_subnet: "172.30.0.0/24"
+traefik_proxy_gateway: "172.30.0.1"
+# Limiter les adresses dynamiques à cette plage pour garder les IP fixes à part.
+traefik_proxy_ip_range: "172.30.0.128/25"
+
+# Adresse réservée au reverse proxy
+traefik_proxy_ipv4: "172.30.0.10"
+
+
+# Publication des ports HTTP et HTTPS
+# Restriction locale pendant la phase de validation.
+traefik_bind_ipv4: "127.0.0.1"
+
+
+# Gestion des certificats ACME
+# Activer le résolveur DNS Cloudflare et le montage des fichiers sensibles.
+traefik_acme_enabled: false
+
+# Stockage persistant des certificats
+traefik_acme_storage_directory: /var/lib/labspace/traefik
+
+# Stockage des secrets
+traefik_acme_secret_directory: /etc/labspace/secrets/traefik
+
+traefik_cloudflare_token_path: >-
+  {{ traefik_acme_secret_directory }}/cloudflare_dns_api_token
+
+# Environnement Let's Encrypt
+traefik_acme_environment: staging
+traefik_acme_email: ""
+
+traefik_acme_ca_servers:
+  staging: "https://acme-staging-v02.api.letsencrypt.org/directory"
+  production: "https://acme-v02.api.letsencrypt.org/directory"
+
+# Séparer les certificats de test et de production sur le disque.
+traefik_acme_storage_filename: >-
+  {{
+    'acme-staging.json'
+    if traefik_acme_environment == 'staging'
+    else 'acme.json'
+  }}
+
+# Routeur de validation temporaire
+traefik_acme_probe_enabled: false
+traefik_acme_probe_domain: ""
+
+
+# Liste des certificats ACME à provisionner.
+# Le modèle de la sonde attend un champ main et une liste sans par entrée.
+traefik_acme_certificate_domains: []
+
+
+# Politique de sécurité TLS
+traefik_tls_min_version: VersionTLS12
+traefik_tls_sni_strict: false
+
+# Compose publie les ports 80 et 443 pour chaque adresse de cette liste.
+traefik_bind_ipv4_addresses:
+  - "{{ traefik_bind_ipv4 }}"
+
+
+# Proxys autorisés à transmettre les en-têtes X-Forwarded-*.
+traefik_forwarded_headers_trusted_ips: []
+
+
+# Journalisation des accès HTTP.
+# Le bloc accessLog du fichier statique peut inclure les requêtes des services internes.
+traefik_access_log_enabled: true
+traefik_access_log_format: json
+traefik_access_log_internal: true
+
+# Les autres en-têtes sont écartés. Ces deux champs Cloudflare restent visibles dans les journaux.
+traefik_access_log_headers:
+  Cf-Connecting-Ip: keep
+  Cf-Ray: keep

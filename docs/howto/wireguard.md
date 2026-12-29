@@ -19,7 +19,7 @@ ansible-galaxy collection list community.general
 ansible-galaxy collection list ansible.posix
 ```
 
-[requirements.yml](../../requirements.yml) fournit uniquement `community.general` pour UFW et le fuseau horaire. Si tu as déjà suivi le guide de première exécution, ajoute la collection du module `ansible.posix.sysctl` avec `ansible-galaxy collection install ansible.posix:2.2.2`. Pour installer les deux collections depuis Git, utilise `ansible-galaxy collection install -r requirements-git.yml`.
+[requirements.yml](../../requirements.yml) fournit `community.general` et `community.docker`. Si tu as déjà suivi le guide de première exécution, ajoute la collection du module `ansible.posix.sysctl` avec `ansible-galaxy collection install ansible.posix:2.2.2`. Pour installer les trois collections depuis Git, utilise `ansible-galaxy collection install -r requirements-git.yml`.
 
 Après un nouveau clonage, le [modèle d’inventaire](../../inventories/production/hosts.example.yml) contient seulement le groupe `vps`. Dans ton inventaire privé, ajoute ce bloc sous `all.children`, au même niveau que `vps`. Adapte l’adresse et le compte d’exemple.
 

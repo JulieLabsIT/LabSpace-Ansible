@@ -34,6 +34,7 @@ docker_daemon_config:
   # Le script de filtrage et les contrôles du rôle attendent les chaînes iptables et ip6tables.
   firewall-backend: iptables
   iptables: true
+  # La liste IPv6 ne reprend aucune des exceptions IPv4.
   ip6tables: true
 
   # Adresse du pont par défaut. Choisir un sous-réseau distinct du LAN et du VPN.
@@ -51,7 +52,49 @@ docker_daemon_config:
   default-network-opts:
     bridge:
       com.docker.network.bridge.host_binding_ipv4: "127.0.0.1"
+# Exceptions entrantes IPv4 vers les conteneurs.
+# Par défaut, aucune exception n'est autorisée.
+# Chaque exception associe une interface, des sources, des ports et les destinations avant et après traduction.
+docker_firewall_ipv4_exceptions: []
 
-# Interfaces entrantes soumises au filtrage Docker.
-# Déclarer au moins une interface dans l’inventaire dès que docker_manage vaut true.
-docker_firewall_ingress_interfaces: []
+# Génération des règles d'autorisation IPv4.
+# Produire une règle TCP par couple source et port. RETURN rend la main à DOCKER-USER.
+docker_firewall_ipv4_allow_rules: |-
+  {% for exception in docker_firewall_ipv4_exceptions %}
+  {% for source in exception.sources %}
+  {% for port in exception.ports %}
+  -A LABSPACE-DOCKER -s {{ source }} -d {{ exception.destination }}/32 -i {{ exception.interface }} -o br-+ -p tcp -m tcp --dport {{ port }} -m conntrack --ctstate NEW --ctorigdst {{ exception.original_destination }} --ctorigdstport {{ port }} -j RETURN
+  {% endfor %}
+  {% endfor %}
+  {% endfor %}
+
+# Règles communes IPv4 et IPv6.
+docker_firewall_rule_prefix:
+  - "-N LABSPACE-DOCKER"
+  - "-A LABSPACE-DOCKER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN"
+
+# Filtrer ensuite le trafic restant sur les interfaces définies dans l’inventaire.
+docker_firewall_drop_rules: |-
+  {% for interface in docker_firewall_ingress_interfaces %}
+  -A LABSPACE-DOCKER -i {{ interface }} -o docker0 -j DROP
+  -A LABSPACE-DOCKER -i {{ interface }} -o br-+ -j DROP
+  {% endfor %}
+  -A LABSPACE-DOCKER -j RETURN
+
+# Configuration attendue, partagée entre déploiement et validation.
+docker_firewall_expected_rules:
+  iptables: >-
+    {{
+      docker_firewall_rule_prefix
+      + (docker_firewall_ipv4_allow_rules.splitlines()
+         | reject('equalto', '') | list)
+      + (docker_firewall_drop_rules.splitlines()
+         | reject('equalto', '') | list)
+    }}
+
+  ip6tables: >-
+    {{
+      docker_firewall_rule_prefix
+      + (docker_firewall_drop_rules.splitlines()
+         | reject('equalto', '') | list)
+    }}
