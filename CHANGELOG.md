@@ -4,16 +4,79 @@
 
 Ce document consigne les évolutions significatives et les validations de LabSpace-Ansible.
 
-L'historique initial est consolidé à partir des travaux et résultats de tests des 27 et 28 décembre 2026. Il ne prétend pas reconstituer chaque commit Git. Les mentions « V1 » correspondent à la validation des rôles et non à des tags de version créés dans Git.
+L'historique initial est consolidé à partir des travaux et résultats de tests des 27 au 29 décembre 2026. Il ne prétend pas reconstituer chaque commit Git. Les mentions « V1 » correspondent à la validation des rôles et non à des tags de version créés dans Git.
 
 ## [Non publié]
 
 ### Documentation
 
-- Enrichissement du README principal.
-- Ajout des documents ROADMAP.md et CHANGELOG.md pour structurer le suivi du projet.
+- Actualisation du README, de la roadmap et du changelog après les validations Traefik et PostgreSQL.
+- Priorisation de la migration d'ElpisDD ; distinction entre les fonctionnalités éprouvées et les validations restantes.
 
 Les travaux prévus figurent dans la [roadmap](ROADMAP.md).
+
+## 29 décembre 2026 — PostgreSQL 18 et sauvegardes V1
+
+### Ajouté
+
+- Rôle `postgresql` et playbook de déploiement séparé.
+- Image PostgreSQL 18.7 personnalisée, publiée sur GHCR et épinglée par digest ; téléchargement conditionnel avec identifiants temporaires.
+- Réseau interne `labspace-db`, configuration HBA et SCRAM, stockage persistant et service systemd.
+- Script `labspace-postgresql-backup` : export des objets globaux et des bases en format custom, métadonnées, manifeste SHA-256, verrouillage des opérations de sauvegarde et publication atomique.
+- Script `labspace-postgresql-restore-test` : restauration des rôles et des bases dans un conteneur temporaire sans réseau ni montage des données de production, puis nettoyage du volume anonyme.
+- Service et timer `labspace-postgresql-backup` (03:15 Europe/Paris, rattrapage des exécutions manquées), service durci et vérifié.
+- Intégration Healthchecks.io via les hooks systemd, secret protégé dans Vault, transmission du démarrage et du résultat sans exposer les données de sauvegarde.
+- Script de rétention : 14 jours, minimum trois sauvegardes, simulation par défaut.
+
+### Validation
+
+- Vérification des paramètres actifs PostgreSQL, de la version majeure, du répertoire des données, du HBA et du rejet du compte postgres via TCP.
+- Redémarrage complet du VPS : démarrage automatique du service et identifiant de cluster inchangé.
+- Idempotence du déploiement PostgreSQL avant les extensions de sauvegarde : `ok=31 changed=0 unreachable=0 failed=0 skipped=23`.
+- Sauvegarde des archives avec répertoires 0700, fichiers 0600 et contrôles SHA-256 réussis.
+- Restauration réelle de la base témoin `labspace_backup_probe` ; valeur `1|LabSpace-restore-ok` retrouvée.
+- Service de sauvegarde exécuté via systemd et terminé avec `Result=success` et `ExecMainStatus=0`. Timer vérifié pour le 30 décembre à 03:15 CET.
+- Signaux Healthchecks start/success reçus et sonde au vert.
+- Simulation de la rétention réussie : trois sauvegardes protégées par le minimum et une quatrième conservée par ancienneté, aucune archive expirée.
+- Dernier déploiement du rôle : `ok=41 changed=3 unreachable=0 failed=0 skipped=23` (déploiement de la rétention, pas un test final d'idempotence).
+
+### Points ouverts
+
+- Verrou partagé pour les restaurations, test de suppression d'archives expirées hors production et activation de la rétention.
+- Première exécution nocturne du timer, test de réception d'une alerte d'échec et rejeu idempotent après les dernières extensions.
+- Sauvegarde chiffrée externalisée, essais de récupération et migration des données ElpisDD. Les sauvegardes locales ne constituent pas encore un plan de reprise complet.
+
+## 29 décembre 2026 — Reverse proxy et exposition publique V1
+
+### Ajouté
+
+- Rôle `traefik` et playbook dédié ; réseau proxy externe avec IP fixe pour Traefik et réseau isolé pour l'API Docker via socket-proxy.
+- Configuration Compose, statique et dynamique gérées par Ansible sous `/etc/labspace/compose/01-traefik/` ; service systemd `labspace-proxy.service`.
+- Gestion des certificats Let's Encrypt via ACME DNS-01 Cloudflare avec stockage staging/production séparé.
+- Certificats wildcard et domaines racine pour `labspace-julie.dev` et `gardiens-elpis.fr`.
+- Page de maintenance Elpis servie par un conteneur Nginx non privilégié.
+
+### Sécurité
+
+- Exposition HTTPS de Traefik limitée aux plages IPv4 Cloudflare autorisées via `LABSPACE-DOCKER`, avec vérification de la destination et du port d'origine.
+- TLS 1.3, SNI strict, échange hybride X25519MLKEM768 observé.
+- Authenticated Origin Pulls personnalisés et autorités distinctes pour les deux zones ; validation du certificat client par Traefik.
+- Redirection HTTP vers HTTPS gérée chez Cloudflare, suppression de la publication du port 80 à l'origine.
+- Conservation de l'adresse cliente par les en-têtes des proxys de confiance dans les logs d'accès.
+
+### Validation
+
+- Certificats wildcard obtenus en staging puis en production et vérification des noms d'hôtes.
+- TLS 1.2 et SNI inconnu rejetés ; connexions sans certificat client ou avec un certificat client non approuvé rejetées.
+- Sondes HTTPS publiques des deux zones répondant via Cloudflare, avec certificats clients AOP distincts dans les journaux.
+- Connexions directes au serveur depuis le poste de test sur 80/443 bloquées.
+- Page de maintenance accessible ; services Traefik, socket-proxy et maintenance présents après redémarrage.
+- Rôle Traefik idempotent : `ok=35 changed=0 unreachable=0 failed=0 skipped=1`.
+
+### Points ouverts
+
+- Vérification du renouvellement automatique des certificats en conditions réelles, supervision Upptime et stabilité IPv6 publique.
+- Migration d'ElpisDD derrière Traefik, sans exposition directe de la base ou des services internes.
 
 ## 28 décembre 2026 — Docker V1
 
