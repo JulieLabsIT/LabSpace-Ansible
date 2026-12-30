@@ -115,6 +115,29 @@
     .done .tag { color:var(--green); border-color:#93c9b04a; background:#93c9b00c; }
     .current .tag { color:var(--gold-bright); border-color:#d7b87963; background:#d7b87910; }
     .current .step-name h3 { color:var(--gold-bright); }
+    .paused .marker { color:var(--violet); border-color:#ad97df88; font-weight:700; }
+    .paused .tag { color:var(--violet); border-color:#ad97df55; background:#ad97df0c; }
+    .infra-details { margin-top:12px; border:1px solid #d7b87930; border-radius:7px; background:#100d1c44; }
+    .infra-details summary {
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      padding:10px 12px; cursor:pointer; list-style:none; color:var(--gold-bright);
+    }
+    .infra-details summary::-webkit-details-marker { display:none; }
+    .infra-details summary:focus-visible { outline:2px solid var(--gold-bright); outline-offset:3px; border-radius:5px; }
+    .infra-summary { display:grid; gap:2px; min-width:0; }
+    .infra-summary strong { font-size:.82rem; font-weight:650; line-height:1.45; }
+    .infra-summary small { font-size:.73rem; font-weight:400; color:var(--muted); line-height:1.45; }
+    .infra-chevron { flex:none; width:8px; height:8px; border-right:1px solid currentColor; border-bottom:1px solid currentColor; transform:rotate(45deg); margin-right:3px; transition:transform .18s; }
+    .infra-details[open] .infra-chevron { transform:rotate(225deg); }
+    .infra-steps { list-style:none; padding:0 12px 4px; margin:0; }
+    .infra-step { border-top:1px solid #d7b87924; padding:11px 0; }
+    .infra-step-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:5px 8px; margin:0 0 4px; }
+    .infra-step-heading h4 { margin:0; font-size:.83rem; line-height:1.4; font-weight:650; }
+    .infra-step p { margin:0; font-size:.77rem; color:var(--muted); line-height:1.55; }
+    .infra-tag { font-size:.63rem; font-weight:700; padding:2px 6px; border:1px solid #8d7ba43f; border-radius:3px; color:#bfb5cc; white-space:nowrap; }
+    .infra-step.active .infra-tag { color:var(--gold-bright); border-color:#d7b87963; background:#d7b87910; }
+    .infra-step.active h4 { color:var(--gold-bright); }
+    .infra-step.on-hold .infra-tag { color:var(--violet); border-color:#ad97df55; background:#ad97df0c; }
     footer { display:flex; justify-content:space-between; align-items:center; gap:16px; padding-block:24px 32px; border-top: 1px solid var(--line); font-size:.77rem; color:var(--muted); }
     footer p { margin:0; }
     footer .signature { font: italic 1rem Georgia,serif; color:var(--gold); }
@@ -170,20 +193,62 @@
 
     <section class="roadmap" aria-labelledby="roadmap-title">
       <h2 id="roadmap-title">Feuille de route</h2>
-      <p class="roadmap-intro">Les prochaines étapes de notre projet.</p>
+      <p class="roadmap-intro">L’infrastructure qui accueillera notre portail est actuellement en cours de construction.</p>
       <ol class="steps">
         <li class="step done">
           <div class="marker" aria-hidden="true">✓</div>
           <div>
-            <div class="step-name"><h3>Infrastructure &amp; domaine</h3><span class="tag">Terminé</span></div>
-            <p class="step-description">Mise en place de l’hébergement et du nom de domaine.</p>
+            <div class="step-name"><h3>Nom de domaine</h3><span class="tag">Terminé</span></div>
+            <p class="step-description">Mise en place du domaine gardiens-elpis.fr.</p>
           </div>
         </li>
         <li class="step current" aria-current="step">
           <div class="marker" aria-hidden="true"></div>
           <div>
-            <div class="step-name"><h3>Développement d’ElpisDD</h3><span class="tag">En cours</span></div>
-            <p class="step-description">Interface, gestion des participants, équipes et sessions des donjons sans fond.</p>
+            <div class="step-name"><h3>Construction de l’infrastructure</h3><span class="tag">En cours</span></div>
+            <p class="step-description">Préparation des serveurs qui accueilleront le portail et les services de développement.</p>
+            <details class="infra-details">
+              <summary>
+                <span class="infra-summary">
+                  <strong>Nexus — finalisation de la configuration</strong>
+                  <small>Consulter les étapes de l’infrastructure</small>
+                </span>
+                <span class="infra-chevron" aria-hidden="true"></span>
+              </summary>
+              <ol class="infra-steps">
+                <li class="infra-step on-hold">
+                  <div class="infra-step-heading"><h4>Aegis</h4><span class="infra-tag">En pause</span></div>
+                  <p>Serveur installé. Configuration et sécurisation temporairement suspendues, le temps de stabiliser Nexus.</p>
+                </li>
+                <li class="infra-step active" aria-current="step">
+                  <div class="infra-step-heading"><h4>Nexus</h4><span class="infra-tag">Finalisation</span></div>
+                  <p>Finalisation de la configuration et validation de la stabilité des services réseau.</p>
+                </li>
+                <li class="infra-step">
+                  <div class="infra-step-heading"><h4>Aetherion V2</h4><span class="infra-tag">À venir</span></div>
+                  <p>Installation, configuration et sécurisation du nouveau serveur physique.</p>
+                </li>
+                <li class="infra-step">
+                  <div class="infra-step-heading"><h4>Migration des services</h4><span class="infra-tag">À venir</span></div>
+                  <p>Migration des environnements Docker, d’ElpisDD et des autres services de développement d’Aetherion V1 vers Aetherion V2.</p>
+                </li>
+                <li class="infra-step">
+                  <div class="infra-step-heading"><h4>Fermeture d’Aetherion V1</h4><span class="infra-tag">À venir</span></div>
+                  <p>Validation de la migration, puis mise hors service définitive de l’ancienne machine virtuelle.</p>
+                </li>
+                <li class="infra-step">
+                  <div class="infra-step-heading"><h4>Reprise d’Aegis</h4><span class="infra-tag">À venir</span></div>
+                  <p>Reprise et finalisation de la configuration et de la sécurisation du serveur public.</p>
+                </li>
+              </ol>
+            </details>
+          </div>
+        </li>
+        <li class="step paused">
+          <div class="marker" aria-hidden="true">Ⅱ</div>
+          <div>
+            <div class="step-name"><h3>Développement d’ElpisDD</h3><span class="tag">En pause</span></div>
+            <p class="step-description">Reprise du développement de l’interface et de la gestion des donjons sans fond, une fois l’infrastructure stabilisée.</p>
           </div>
         </li>
         <li class="step future">
