@@ -1,0 +1,21 @@
+---
+- name: Examiner le répertoire Compose pgAdmin
+  ansible.builtin.stat:
+    path: "{{ pgadmin_project_directory }}"
+    follow: false
+  register: pgadmin_project_directory_stat
+
+- name: Déployer la configuration Compose pgAdmin
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ pgadmin_project_directory }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0640"
+    validate: >-
+      /usr/bin/docker compose
+      --project-directory {{ pgadmin_project_directory }}
+      -f %s config --quiet
+  register: pgadmin_compose_deploy
+  when: pgadmin_project_directory_stat.stat.isdir | default(false)
+  

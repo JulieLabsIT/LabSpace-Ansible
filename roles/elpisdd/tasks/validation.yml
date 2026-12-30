@@ -1,0 +1,42 @@
+---
+- name: Valider les accès PostgreSQL ElpisDD
+  when: not ansible_check_mode
+  block:
+
+    - name: Tester l'authentification SQL ElpisDD via TCP
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - -i
+          - --user
+          - postgres
+          - "{{ elpisdd_postgresql_container }}"
+          - psql
+          - -X
+          - -W
+          - -h
+          - 127.0.0.1
+          - -U
+          - elpisdd
+          - -d
+          - elpisdd
+          - -Atqc
+          - >-
+            SELECT current_user || '|' ||
+            current_database() || '|' ||
+            has_schema_privilege(current_user, 'public', 'CREATE')::text
+        stdin: "{{ vault_elpisdd_db_password }}"
+      register: elpisdd_auth_test
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    - name: Vérifier le résultat de l'authentification
+      ansible.builtin.assert:
+        that:
+          - elpisdd_auth_test.rc == 0
+          - elpisdd_auth_test.stdout | trim == 'elpisdd|elpisdd|true'
+        success_msg: "Authentification et accès PostgreSQL ElpisDD validés."
+        fail_msg: "Échec de la validation des accès PostgreSQL ElpisDD."
+        

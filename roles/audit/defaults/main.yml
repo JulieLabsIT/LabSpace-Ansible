@@ -1,0 +1,6 @@
+---
+audit_lynis_repository_url: https://packages.cisofy.com/community/lynis/deb/
+
+audit_lynis_keyring: /etc/apt/keyrings/cisofy-lynis.asc
+
+audit_lynis_key_sha256: "8204669ffcf2dbdd89826deeb79bf910823186a1f9c890d9e99dad005eea89b3"

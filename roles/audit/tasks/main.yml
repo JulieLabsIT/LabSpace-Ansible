@@ -1,0 +1,7 @@
+---
+- name: Configurer le dépôt officiel Lynis
+  ansible.builtin.import_tasks: repository.yml
+
+- name: Gérer l'installation de Lynis
+  ansible.builtin.import_tasks: lynis.yml
+  

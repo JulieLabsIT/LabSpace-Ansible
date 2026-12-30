@@ -13,6 +13,10 @@
     - role: common
       tags:
         - common
+    - role: logging
+      tags:
+        - logging
+
     # Préparer les comptes et leurs clés avant de restreindre les connexions SSH.
     - role: users
       tags:

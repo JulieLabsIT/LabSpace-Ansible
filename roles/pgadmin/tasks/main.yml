@@ -1,0 +1,26 @@
+---
+- name: Déployer pgAdmin
+  when: pgadmin_manage | bool
+  block:
+
+    - name: Vérifier les prérequis
+      ansible.builtin.import_tasks: preflight.yml
+
+    - name: Préparer l'image Docker
+      ansible.builtin.import_tasks: image.yml
+
+    - name: Préparer le stockage
+      ansible.builtin.import_tasks: storage.yml
+
+    - name: Préparer les secrets
+      ansible.builtin.import_tasks: secrets.yml
+
+    - name: Configurer Docker Compose
+      ansible.builtin.import_tasks: compose.yml
+
+    - name: Configurer le service systemd
+      ansible.builtin.import_tasks: systemd.yml
+
+    - name: Valider le déploiement pgAdmin
+      ansible.builtin.import_tasks: validation.yml
+      

@@ -1,0 +1,16 @@
+---
+- name: Configurer ElpisDD
+  when: elpisdd_manage | bool
+  block:
+
+    - name: Provisionner la base PostgreSQL
+      ansible.builtin.import_tasks: database.yml
+      tags:
+        - database
+
+    - name: Valider le déploiement ElpisDD
+      ansible.builtin.import_tasks: validation.yml
+      tags:
+        - database
+        - validation
+        

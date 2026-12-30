@@ -1,0 +1,74 @@
+---
+- name: Valider le déploiement pgAdmin
+  when: not ansible_check_mode
+  block:
+
+    - name: Vérifier le service systemd pgAdmin
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - "{{ item }}"
+          - labspace-pgadmin.service
+      loop:
+        - is-active
+        - is-enabled
+      changed_when: false
+
+    - name: Collecter les informations du conteneur pgAdmin
+      community.docker.docker_container_info:
+        name: "{{ pgadmin_container_name }}"
+      register: pgadmin_runtime_info
+      no_log: true
+
+    - name: Vérifier l'état du conteneur pgAdmin
+      ansible.builtin.assert:
+        that:
+          - pgadmin_runtime_info.exists
+          - pgadmin_runtime_info.container.State.Running
+          - pgadmin_runtime_info.container.State.Health.Status == 'healthy'
+          - pgadmin_runtime_info.container.Config.Image == pgadmin_image
+
+    - name: Vérifier la politique de sécurité pgAdmin
+      ansible.builtin.assert:
+        that:
+          - not pgadmin_runtime_info.container.HostConfig.Privileged
+          - >-
+            pgadmin_runtime_info.container.HostConfig.PortBindings
+            | default({}, true) | length == 0
+          - >-
+            pgadmin_runtime_info.container.Config.User
+            == (pgadmin_uid | string) ~ ':' ~ (pgadmin_gid | string)
+          - >-
+            'ALL' in pgadmin_runtime_info.container.HostConfig.CapDrop
+          - >-
+            pgadmin_runtime_info.container.Config.Env
+            | select('match', '^PGADMIN_DEFAULT_PASSWORD=')
+            | list | length == 0
+
+    - name: Vérifier la configuration réseau pgAdmin
+      ansible.builtin.assert:
+        that:
+          - >-
+            pgadmin_runtime_info.container.NetworkSettings.Networks.keys()
+            | list == [pgadmin_network_name]
+          - >-
+            pgadmin_runtime_info.container.NetworkSettings
+            .Networks[pgadmin_network_name].IPAddress
+            == pgadmin_container_ipv4
+
+    - name: Vérifier l'interface HTTP pgAdmin
+      ansible.builtin.uri:
+        url: >-
+          http://{{ pgadmin_container_ipv4 }}:{{ pgadmin_container_port }}/misc/ping
+        method: GET
+        status_code: 200
+        return_content: true
+        use_proxy: false
+      register: pgadmin_http_probe
+      changed_when: false
+
+    - name: Valider la réponse pgAdmin
+      ansible.builtin.assert:
+        that:
+          - pgadmin_http_probe.content | trim == 'PING'
+        success_msg: "Interface HTTP pgAdmin opérationnelle."

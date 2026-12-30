@@ -1,0 +1,46 @@
+---
+- name: Examiner les répertoires pgAdmin
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: false
+    get_checksum: false
+  loop:
+    - "{{ pgadmin_project_directory }}"
+    - "{{ pgadmin_data_directory }}"
+    - "{{ pgadmin_secret_directory }}"
+  register: pgadmin_storage_paths
+
+- name: Vérifier la nature des répertoires
+  ansible.builtin.assert:
+    that:
+      - not item.stat.exists or (item.stat.isdir | default(false))
+    fail_msg: "Un chemin de stockage pgAdmin est invalide."
+  loop: "{{ pgadmin_storage_paths.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Préparer les répertoires pgAdmin
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+    recurse: false
+  loop:
+    - path: "{{ pgadmin_project_directory }}"
+      owner: root
+      group: root
+      mode: "0750"
+
+    - path: "{{ pgadmin_data_directory }}"
+      owner: "{{ pgadmin_uid | string }}"
+      group: "{{ pgadmin_gid | string }}"
+      mode: "0700"
+
+    - path: "{{ pgadmin_secret_directory }}"
+      owner: root
+      group: root
+      mode: "0700"
+  loop_control:
+    label: "{{ item.path }}"

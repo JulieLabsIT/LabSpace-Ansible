@@ -1,0 +1,11 @@
+---
+- name: LabSpace - Déploiement ElpisDD
+  hosts: vps
+  gather_facts: true
+  become: true
+
+  roles:
+    - role: elpisdd
+      tags:
+        - elpisdd
+        

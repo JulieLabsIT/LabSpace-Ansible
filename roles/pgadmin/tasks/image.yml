@@ -1,0 +1,24 @@
+---
+- name: Vérifier la présence de l'image pgAdmin
+  community.docker.docker_image_info:
+    name: "{{ pgadmin_image }}"
+  register: pgadmin_image_info
+
+- name: Prévoir le téléchargement de l'image pgAdmin
+  ansible.builtin.debug:
+    msg: "L'image pgAdmin doit être téléchargée depuis Docker Hub."
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - pgadmin_image_info.images | length == 0
+
+- name: Télécharger l'image pgAdmin
+  ansible.builtin.command:
+    argv:
+      - docker
+      - pull
+      - "{{ pgadmin_image }}"
+  when:
+    - not ansible_check_mode
+    - pgadmin_image_info.images | length == 0
+    

@@ -1,0 +1,49 @@
+---
+- name: Vérifier la configuration pgAdmin
+  ansible.builtin.assert:
+    that:
+      - pgadmin_admin_email | length > 0
+      - pgadmin_uid | int == 5050
+      - pgadmin_image is search('@sha256:[a-f0-9]{64}$')
+    fail_msg: "La configuration pgAdmin est invalide."
+
+- name: Vérifier le secret administrateur pgAdmin
+  ansible.builtin.assert:
+    that:
+      - >-
+        vault_pgadmin_admin_password | default('')
+        is match('^[a-f0-9]{64}$')
+  no_log: true
+
+- name: Collecter les informations du réseau PostgreSQL
+  community.docker.docker_network_info:
+    name: "{{ pgadmin_network_name }}"
+  register: pgadmin_network_info
+
+- name: Vérifier le réseau PostgreSQL
+  ansible.builtin.assert:
+    that:
+      - pgadmin_network_info.exists
+      - pgadmin_network_info.network.Internal
+      - pgadmin_network_info.network.Driver == 'bridge'
+    fail_msg: "Le réseau PostgreSQL interne est indisponible."
+
+- name: Vérifier la disponibilité de l'adresse IPv4 pgAdmin
+  ansible.builtin.assert:
+    that:
+      - >-
+        pgadmin_container_ipv4 not in (
+          pgadmin_network_info.network.Containers
+          | default({}, true)
+          | dict2items
+          | rejectattr('value.Name', 'equalto', pgadmin_container_name)
+          | map(attribute='value.IPv4Address')
+          | map('regex_replace', '/.*$', '')
+          | list
+        )
+      - >-
+        (pgadmin_network_info.network.Options | default({}, true))
+        .get('com.docker.network.bridge.gateway_mode_ipv4', 'nat')
+        != 'isolated'
+    fail_msg: "L'adresse IPv4 pgAdmin est indisponible ou inaccessible depuis l'hôte."
+    

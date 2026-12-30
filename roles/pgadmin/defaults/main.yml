@@ -1,0 +1,34 @@
+---
+pgadmin_manage: false
+
+pgadmin_image: >-
+  dpage/pgadmin4@sha256:be5b963a2c81bef2aef121e88d0258842b9594f096d83eb95ab6b11f071e1077
+
+pgadmin_container_name: pgadmin
+pgadmin_project_name: labspace-pgadmin
+
+# Stockage
+pgadmin_project_directory: /etc/labspace/compose/03-pgadmin
+pgadmin_data_directory: /var/lib/labspace/pgadmin
+pgadmin_secret_directory: /etc/labspace/secrets/pgadmin
+
+# Identité système du conteneur
+pgadmin_uid: 5050
+pgadmin_gid: 0
+
+# Configuration réseau
+pgadmin_network_name: labspace-db
+pgadmin_bind_address: "127.0.0.1"
+pgadmin_host_port: 5050
+pgadmin_container_ipv4: "172.30.2.10"
+pgadmin_container_port: 8080
+
+# Identifiant de connexion à pgAdmin
+pgadmin_admin_email: ""
+
+pgadmin_admin_password_file: >-
+  {{ pgadmin_secret_directory }}/admin_password
+
+
+
+

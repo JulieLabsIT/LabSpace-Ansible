@@ -1,0 +1,17 @@
+---
+- name: Redémarrer journald
+  ansible.builtin.systemd_service:
+    name: systemd-journald.service
+    state: restarted
+  listen: Appliquer la configuration journald
+  when: not ansible_check_mode
+
+- name: Transférer les journaux vers le stockage persistant
+  ansible.builtin.command:
+    argv:
+      - journalctl
+      - --flush
+  changed_when: false
+  listen: Appliquer la configuration journald
+  when: not ansible_check_mode
+  

@@ -1,0 +1,11 @@
+---
+- name: LabSpace - Audit du système
+  hosts: vps
+  become: true
+  gather_facts: true
+
+  roles:
+    - role: audit
+      tags:
+        - audit
+        

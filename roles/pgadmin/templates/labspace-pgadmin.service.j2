@@ -1,0 +1,29 @@
+# {{ ansible_managed }}
+
+[Unit]
+Description=LabSpace - pgAdmin
+Documentation=https://www.pgadmin.org/docs/
+
+Requires=docker.service
+Wants=labspace-postgresql.service
+After=docker.service labspace-postgresql.service
+PartOf=docker.service
+
+RequiresMountsFor={{ pgadmin_data_directory }} {{ pgadmin_project_directory }} {{ pgadmin_secret_directory }}
+
+AssertPathExists={{ pgadmin_admin_password_file }}
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+
+WorkingDirectory={{ pgadmin_project_directory }}
+
+ExecStart=/usr/bin/docker compose -f compose.yml up -d --wait --wait-timeout 180
+ExecStop=/usr/bin/docker compose -f compose.yml stop --timeout 60
+
+TimeoutStartSec=240
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target docker.service

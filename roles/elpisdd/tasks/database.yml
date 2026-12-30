@@ -1,0 +1,156 @@
+---
+- name: Provisionner PostgreSQL pour ElpisDD
+  vars:
+    elpisdd_psql_argv:
+      - docker
+      - exec
+      - -i
+      - --user
+      - postgres
+      - "{{ elpisdd_postgresql_container }}"
+      - psql
+      - -X
+      - -w
+      - -U
+      - postgres
+      - -d
+      - postgres
+      - -v
+      - ON_ERROR_STOP=1
+
+  block:
+
+    - name: Vérifier le secret PostgreSQL
+      ansible.builtin.assert:
+        that:
+          - >-
+            vault_elpisdd_db_password | default('')
+            is match('^[a-f0-9]{64}$')
+        fail_msg: "Secret PostgreSQL ElpisDD absent ou invalide."
+      no_log: true
+
+    - name: Collecter l'état du compte SQL
+      ansible.builtin.command:
+        argv: "{{ elpisdd_psql_argv + ['-Atqc', elpisdd_query] }}"
+      vars:
+        elpisdd_query: >-
+          SELECT COALESCE((
+            SELECT CASE
+              WHEN NOT rolcanlogin OR rolsuper
+                OR rolcreatedb OR rolcreaterole
+                OR rolreplication OR rolbypassrls
+                THEN 'conflit'
+              WHEN rolpassword IS NULL THEN 'sans_secret'
+              WHEN rolpassword LIKE 'SCRAM-SHA-256$%'
+                THEN 'conforme'
+              ELSE 'conflit'
+            END
+            FROM pg_authid
+            WHERE rolname = 'elpisdd'
+          ), 'absent')
+      register: elpisdd_role_state
+      changed_when: false
+      check_mode: false
+
+    - name: Collecter l'état de la base
+      ansible.builtin.command:
+        argv: "{{ elpisdd_psql_argv + ['-Atqc', elpisdd_query] }}"
+      vars:
+        elpisdd_query: >-
+          SELECT COALESCE((
+            SELECT CASE
+              WHEN pg_get_userbyid(datdba) = 'elpisdd'
+                AND pg_encoding_to_char(encoding) = 'UTF8'
+                THEN 'conforme'
+              ELSE 'conflit'
+            END
+            FROM pg_database
+            WHERE datname = 'elpisdd'
+          ), 'absent')
+      register: elpisdd_database_state
+      changed_when: false
+      check_mode: false
+
+    - name: Refuser une configuration existante incompatible
+      ansible.builtin.assert:
+        that:
+          - elpisdd_role_state.stdout != 'conflit'
+          - elpisdd_database_state.stdout != 'conflit'
+
+    - name: Créer le compte SQL ElpisDD
+      ansible.builtin.command:
+        argv: "{{ elpisdd_psql_argv + ['-c', elpisdd_query] }}"
+      vars:
+        elpisdd_query: >-
+          CREATE ROLE elpisdd
+          LOGIN
+          NOSUPERUSER
+          NOCREATEDB
+          NOCREATEROLE
+          NOREPLICATION
+          NOBYPASSRLS
+      when:
+        - not ansible_check_mode
+        - elpisdd_role_state.stdout == 'absent'
+
+    - name: Initialiser le mot de passe SQL
+      ansible.builtin.command:
+        argv: "{{ elpisdd_psql_argv + ['-c', elpisdd_password_command] }}"
+        stdin: "{{ vault_elpisdd_db_password }}\n{{ vault_elpisdd_db_password }}"
+      vars:
+        elpisdd_password_command: '\password elpisdd'
+      no_log: true
+      when:
+        - not ansible_check_mode
+        - elpisdd_role_state.stdout in ['absent', 'sans_secret']
+
+    - name: Créer la base ElpisDD
+      ansible.builtin.command:
+        argv: "{{ elpisdd_psql_argv + ['-c', elpisdd_query] }}"
+      vars:
+        elpisdd_query: >-
+          CREATE DATABASE elpisdd
+          OWNER elpisdd
+          TEMPLATE template0
+      when:
+        - not ansible_check_mode
+        - elpisdd_database_state.stdout == 'absent'
+
+    - name: Vérifier les privilèges PUBLIC
+      ansible.builtin.command:
+        argv: "{{ elpisdd_psql_argv + ['-Atqc', elpisdd_query] }}"
+      vars:
+        elpisdd_query: >-
+          SELECT count(*)
+          FROM pg_database,
+          LATERAL aclexplode(
+            COALESCE(datacl, acldefault('d', datdba))
+          ) AS acl
+          WHERE datname = 'elpisdd'
+          AND grantee = 0
+      register: elpisdd_public_acl
+      changed_when: false
+      check_mode: false
+
+    - name: Révoquer les privilèges PUBLIC sur ElpisDD
+      ansible.builtin.command:
+        argv: "{{ elpisdd_psql_argv + ['-c', elpisdd_query] }}"
+      vars:
+        elpisdd_query: >-
+          REVOKE ALL PRIVILEGES
+          ON DATABASE elpisdd FROM PUBLIC
+      when:
+        - not ansible_check_mode
+        - elpisdd_public_acl.stdout | int > 0
+
+    - name: Simuler les modifications nécessaires
+      ansible.builtin.debug:
+        msg:
+          - "Compte SQL : {{ elpisdd_role_state.stdout }}"
+          - "Base : {{ elpisdd_database_state.stdout }}"
+          - "Privilèges PUBLIC : {{ elpisdd_public_acl.stdout }}"
+      changed_when: >-
+        elpisdd_role_state.stdout != 'conforme'
+        or elpisdd_database_state.stdout != 'conforme'
+        or elpisdd_public_acl.stdout | int > 0
+      when: ansible_check_mode

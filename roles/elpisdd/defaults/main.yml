@@ -1,0 +1,4 @@
+---
+elpisdd_manage: false
+
+elpisdd_postgresql_container: postgres

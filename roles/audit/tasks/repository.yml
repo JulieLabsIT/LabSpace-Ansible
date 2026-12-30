@@ -1,0 +1,61 @@
+---
+- name: Collecter l'empreinte du fichier de clé CISOfy
+  ansible.builtin.stat:
+    path: "{{ role_path }}/files/cisofy-software-public.asc"
+    checksum_algorithm: sha256
+  delegate_to: localhost
+  become: false
+  register: audit_lynis_key
+
+- name: Vérifier l'intégrité de la clé CISOfy
+  ansible.builtin.assert:
+    that:
+      - audit_lynis_key.stat.exists
+      - audit_lynis_key.stat.isreg
+      - audit_lynis_key.stat.checksum == audit_lynis_key_sha256
+    fail_msg: "La clé CISOfy est absente ou son SHA-256 est incorrect."
+
+- name: Préparer le répertoire des clés APT
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Déployer la clé publique CISOfy
+  ansible.builtin.copy:
+    src: cisofy-software-public.asc
+    dest: "{{ audit_lynis_keyring }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configurer le dépôt APT CISOfy
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/cisofy-lynis.sources
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: {{ audit_lynis_repository_url }}
+      Suites: stable
+      Components: main
+      Signed-By: {{ audit_lynis_keyring }}
+  register: audit_lynis_repository
+
+- name: Restreindre le dépôt CISOfy au paquet Lynis
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/cisofy-lynis
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      Package: lynis
+      Pin: origin "packages.cisofy.com"
+      Pin-Priority: 600
+
+      Package: *
+      Pin: origin "packages.cisofy.com"
+      Pin-Priority: -1

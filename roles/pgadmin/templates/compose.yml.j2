@@ -1,0 +1,68 @@
+# {{ ansible_managed }}
+
+name: "{{ pgadmin_project_name }}"
+
+services:
+
+  pgadmin:
+    image: "{{ pgadmin_image }}"
+    pull_policy: never
+
+    container_name: "{{ pgadmin_container_name }}"
+    hostname: "{{ pgadmin_container_name }}"
+
+    user: "{{ pgadmin_uid }}:{{ pgadmin_gid }}"
+
+    restart: unless-stopped
+    stop_grace_period: 60s
+
+    environment:
+      PGADMIN_DEFAULT_EMAIL: {{ pgadmin_admin_email | to_json }}
+      PGADMIN_DEFAULT_PASSWORD_FILE: /run/secrets/admin_password
+      PGADMIN_LISTEN_ADDRESS: "0.0.0.0"
+      PGADMIN_LISTEN_PORT: "{{ pgadmin_container_port }}"
+      PGADMIN_DISABLE_POSTFIX: "1"
+      PGADMIN_CONFIG_MAIL_SERVER: "None"
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    volumes:
+      - type: bind
+        source: "{{ pgadmin_data_directory }}"
+        target: /var/lib/pgadmin
+        bind:
+          create_host_path: false
+
+    secrets:
+      - admin_password
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -O /dev/null
+          http://127.0.0.1:{{ pgadmin_container_port }}/misc/ping
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+
+    networks:
+      database:
+        ipv4_address: "{{ pgadmin_container_ipv4 }}"
+
+secrets:
+
+  admin_password:
+    file: "{{ pgadmin_admin_password_file }}"
+
+networks:
+
+  database:
+    external: true
+    name: "{{ pgadmin_network_name }}"
+    

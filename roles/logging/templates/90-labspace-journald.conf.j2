@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+
+[Journal]
+
+Storage=persistent
+Compress=yes
+
+SystemMaxUse={{ logging_system_max_use_mib }}M
+SystemKeepFree={{ logging_system_keep_free_mib }}M
+SystemMaxFileSize={{ logging_system_max_file_size_mib }}M
+
+RuntimeMaxUse={{ logging_runtime_max_use_mib }}M
+
+MaxRetentionSec={{ logging_max_retention_days }}day
+MaxFileSec={{ logging_max_file_days }}day

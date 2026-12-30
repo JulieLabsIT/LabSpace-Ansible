@@ -1,0 +1,48 @@
+---
+- name: Déployer le service systemd pgAdmin
+  ansible.builtin.template:
+    src: labspace-pgadmin.service.j2
+    dest: /etc/systemd/system/labspace-pgadmin.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: pgadmin_systemd_unit
+
+- name: Gérer le service pgAdmin
+  when: not ansible_check_mode
+  block:
+
+    - name: Vérifier l'unité systemd pgAdmin
+      ansible.builtin.command:
+        argv:
+          - systemd-analyze
+          - verify
+          - /etc/systemd/system/labspace-pgadmin.service
+      changed_when: false
+
+    - name: Examiner l'état actuel du conteneur pgAdmin
+      community.docker.docker_container_info:
+        name: "{{ pgadmin_container_name }}"
+      register: pgadmin_runtime_before_service
+      no_log: true
+
+    - name: Activer et démarrer pgAdmin
+      ansible.builtin.systemd_service:
+        name: labspace-pgadmin.service
+        daemon_reload: true
+        enabled: true
+        state: >-
+          {{
+            'restarted'
+            if (
+              pgadmin_systemd_unit.changed
+              or (pgadmin_compose_deploy.changed | default(false))
+              or not pgadmin_runtime_before_service.exists
+              or not (
+                pgadmin_runtime_before_service.container.State.Running
+                | default(false)
+              )
+            )
+            else 'started'
+          }}
+          
