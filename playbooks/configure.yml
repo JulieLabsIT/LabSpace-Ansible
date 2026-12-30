@@ -35,3 +35,14 @@
     - role: docker
       tags:
         - docker
+
+- name: LabSpace - Configuration des serveurs LAN
+  hosts: lan
+  gather_facts: true
+  become: true
+
+  roles:
+    - role: common
+      tags:
+        - common
+        

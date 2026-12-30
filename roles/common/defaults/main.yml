@@ -9,7 +9,7 @@ common_packages:
   - jq
   - iproute2
   - iputils-ping
-  - dnsutils
+  - bind9-dnsutils
 
 # Durée de validité du cache APT en secondes.
 common_apt_cache_valid_time: 3600
