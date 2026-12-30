@@ -8,8 +8,16 @@
 
   vars:
     maintenance_directory: /etc/labspace/compose/maintenance
+    # preparation : page publique (200) ; maintenance : indisponibilité réelle (503).
+    maintenance_mode: preparation
 
   tasks:
+    - name: Vérifier le mode de présentation du portail
+      ansible.builtin.assert:
+        that:
+          - maintenance_mode in ["preparation", "maintenance"]
+        fail_msg: "maintenance_mode doit être preparation ou maintenance."
+
     - name: Créer le répertoire du projet
       ansible.builtin.file:
         path: "{{ maintenance_directory }}"
@@ -42,4 +50,6 @@
         pull: missing
         # Recréer le conteneur après une copie modifiée pour relire aussi les fichiers montés.
         recreate: "{{ 'always' if maintenance_files.changed else 'auto' }}"
+      environment:
+        MAINTENANCE_NGINX_CONFIG: "{{ 'unavailable.conf' if maintenance_mode == 'maintenance' else 'default.conf' }}"
       when: maintenance_compose.stat.exists

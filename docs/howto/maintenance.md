@@ -1,6 +1,8 @@
-# Déployer la page de maintenance des Gardiens d’Elpis
+# Déployer la page de préparation ou de maintenance des Gardiens d’Elpis
 
 Le [playbook de maintenance](../../playbooks/maintenance.yml) déploie Nginx derrière Traefik pour `gardiens-elpis.fr` et `www.gardiens-elpis.fr`. Le routeur a une **priorité de 1**. Une route applicative de priorité supérieure continue donc de servir les requêtes correspondantes.
+
+Le mode par défaut est `preparation` (HTTP 200 à la racine). Le mode `maintenance` (HTTP 503) doit être demandé explicitement. Les deux modes conservent le même routeur de priorité 1.
 
 Le déploiement ne force pas la mise en maintenance d’un site actif. Si une route prioritaire existe encore et que son application tombe en panne, cette configuration ne redirige pas automatiquement ses erreurs vers Nginx.
 
@@ -16,7 +18,9 @@ Le déploiement ne force pas la mise en maintenance d’un site actif. Si une ro
 | Fichier | Utilisation |
 | --- | --- |
 | [maintenance.html](../../services/maintenance/maintenance.html) | Texte et apparence de la page. |
-| [default.conf](../../services/maintenance/default.conf) | Port interne 8080, réponse HTTP 503 et en-têtes de maintenance. |
+| [default.conf](../../services/maintenance/default.conf) | Mode préparation : HTTP 200 pour la page et la bannière, HTTP 404 ailleurs. |
+| [unavailable.conf](../../services/maintenance/unavailable.conf) | Mode maintenance : HTTP 503 et `Retry-After: 3600`. |
+| [og-banner.jpg](../../services/maintenance/og-banner.jpg) | Bannière Open Graph (1200 × 630), accessible au chemin `/og-banner.jpg`. |
 | [compose.yml](../../services/maintenance/compose.yml) | Image Nginx, montages en lecture seule et règles de routage Traefik. |
 
 Le conteneur utilise un système de fichiers en lecture seule avec un espace temporaire dans `/tmp`. Traefik le contacte directement sur le réseau Docker. Le port 8080 reste interne.
@@ -43,6 +47,14 @@ Lors du premier passage, la copie simulée ne crée pas le fichier Compose sur l
 ansible-playbook playbooks/maintenance.yml --limit vps01 --ask-vault-pass
 ```
 
+Pour une maintenance réelle après l’ouverture du portail, sélectionner explicitement le mode :
+
+```bash
+ansible-playbook playbooks/maintenance.yml --limit vps01 --ask-vault-pass -e maintenance_mode=maintenance
+```
+
+Pour revenir à la page de préparation, rejouer le playbook avec `-e maintenance_mode=preparation` (mode par défaut). Le changement du fichier Nginx monté est détecté par Compose. Pour un lancement manuel de Compose, la variable `MAINTENANCE_NGINX_CONFIG` sélectionne le fichier (`default.conf` ou `unavailable.conf`).
+
 Ansible copie le contenu de `services/maintenance/` vers `/etc/labspace/compose/maintenance`. Si la copie signale un changement, le module recrée le conteneur pour prendre en compte les fichiers montés. Sinon, Compose décide si une recréation est nécessaire. Avec `pull: missing`, une image déjà présente n’est pas systématiquement actualisée.
 
 ## 4. Vérifier le résultat
@@ -61,9 +73,16 @@ curl -sS -D - -o /dev/null https://gardiens-elpis.fr/
 curl -sS -D - -o /dev/null https://www.gardiens-elpis.fr/
 ```
 
-Quand Nginx traite la requête, sa configuration prévoit **HTTP 503**, `Cache-Control: no-store` et `Retry-After: 3600` pour suggérer un nouvel essai après une heure. Ouvre aussi la page dans un navigateur pour vérifier que le contenu attendu s’affiche. Un autre composant peut lui aussi produire une erreur 503.
+En mode préparation, la racine doit renvoyer **HTTP 200** avec `Cache-Control: no-store`, sans en-tête `Retry-After`. La bannière doit également renvoyer 200 avec un contenu JPEG :
 
-Si une sonde Traefik existe sur le même domaine, son chemin `/ping` peut répondre `200 OK` pendant que la racine renvoie `503`. Les deux routes ont des fonctions différentes.
+```bash
+curl -sS -D - -o /dev/null -A "Discordbot/2.0" https://gardiens-elpis.fr/
+curl -sS -D - -o /dev/null https://gardiens-elpis.fr/og-banner.jpg
+```
+
+En mode maintenance, la racine doit renvoyer **HTTP 503**, `Cache-Control: no-store` et `Retry-After: 3600`. La bannière reste accessible. Ouvre aussi la page dans un navigateur pour vérifier que le contenu attendu s’affiche. Un autre composant peut lui aussi produire une erreur 503.
+
+Si une sonde Traefik existe sur le même domaine, son chemin `/ping` peut répondre `200 OK` pendant que la racine renvoie `200` ou `503` selon le mode sélectionné. Les deux routes ont des fonctions différentes.
 
 ## 5. Remettre le site en service
 

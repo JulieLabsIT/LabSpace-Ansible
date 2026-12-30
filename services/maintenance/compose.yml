@@ -21,8 +21,9 @@ services:
 
     # Monter la page et la configuration en lecture seule depuis le projet Compose.
     volumes:
-      - ./default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./${MAINTENANCE_NGINX_CONFIG:-default.conf}:/etc/nginx/conf.d/default.conf:ro
       - ./maintenance.html:/usr/share/nginx/html/maintenance.html:ro
+      - ./og-banner.jpg:/usr/share/nginx/html/og-banner.jpg:ro
 
     networks:
       - proxy
