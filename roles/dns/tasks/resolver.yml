@@ -1,0 +1,81 @@
+---
+- name: Identifier le profil réseau actif
+  ansible.builtin.command:
+    argv:
+      - nmcli
+      - -g
+      - GENERAL.CONNECTION
+      - device
+      - show
+      - "{{ dns_lan_interface }}"
+  register: dns_resolver_connection
+  changed_when: false
+  check_mode: false
+
+- name: Collecter les paramètres DNS du profil
+  ansible.builtin.command:
+    argv:
+      - nmcli
+      - -t
+      - -f
+      - ipv4.dns,ipv4.ignore-auto-dns,ipv6.dns,ipv6.ignore-auto-dns
+      - connection
+      - show
+      - id
+      - "{{ dns_resolver_connection.stdout | trim }}"
+  environment:
+    LC_ALL: C
+  register: dns_resolver_current
+  changed_when: false
+  check_mode: false
+
+- name: Déterminer si la configuration DNS doit être actualisée
+  ansible.builtin.set_fact:
+    dns_resolver_needs_change: >-
+      {{
+        dns_resolver_current.stdout_lines != [
+          'ipv4.dns:' ~ dns_listen_address,
+          'ipv4.ignore-auto-dns:yes',
+          'ipv6.dns:',
+          'ipv6.ignore-auto-dns:yes'
+        ]
+      }}
+
+- name: Signaler les modifications prévues en simulation
+  ansible.builtin.debug:
+    msg: "Le profil NetworkManager doit être actualisé."
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - dns_resolver_needs_change
+
+- name: Configurer le résolveur local
+  ansible.builtin.command:
+    argv:
+      - nmcli
+      - connection
+      - modify
+      - id
+      - "{{ dns_resolver_connection.stdout | trim }}"
+      - ipv4.dns
+      - "{{ dns_listen_address }}"
+      - ipv4.ignore-auto-dns
+      - "yes"
+      - ipv6.dns
+      - ""
+      - ipv6.ignore-auto-dns
+      - "yes"
+  when:
+    - dns_resolver_needs_change
+    - not ansible_check_mode
+
+- name: Appliquer les paramètres réseau
+  ansible.builtin.command:
+    argv:
+      - nmcli
+      - device
+      - reapply
+      - "{{ dns_lan_interface }}"
+  when:
+    - dns_resolver_needs_change
+    - not ansible_check_mode

@@ -1,3 +1,52 @@
 #SPDX-License-Identifier: MIT-0
 ---
 # tasks file for dns
+
+- name: Configurer le serveur DNS LabSpace
+  when: dns_manage | bool
+  block:
+    - name: Vérifier les paramètres DNS
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['os_family'] == 'Debian'
+          - dns_listen_address | length > 0
+          - dns_lan_interface | length > 0
+          - dns_upstream_servers | length > 0
+          - dns_local_domain | length > 0
+          - dns_wildcard_ipv4 | length > 0
+        fail_msg: "Configuration DNS LabSpace incomplète."
+
+    - name: Installer dnsmasq
+      ansible.builtin.apt:
+        name: dnsmasq
+        state: present
+        update_cache: true
+        cache_valid_time: "{{ dns_apt_cache_valid_time }}"
+        policy_rc_d: 101
+      register: dns_package_install
+
+    - name: Configurer et activer dnsmasq
+      # Lors d'une première simulation, le paquet n'est pas
+      # réellement installé et le service n'existe pas encore.
+      when: not ansible_check_mode or not dns_package_install.changed
+      block:
+        - name: Déployer la configuration DNS
+          ansible.builtin.template:
+            src: dnsmasq.conf.j2
+            dest:  /etc/dnsmasq.d/99-labspace.conf
+            owner: root
+            group: root
+            mode: "0644"
+            backup: true
+            validate: "/usr/sbin/dnsmasq --test --conf-file=%s"
+          notify: Redémarrer dnsmasq
+
+        - name: Activer et démarrer dnsmasq
+          ansible.builtin.systemd_service:
+            name: dnsmasq
+            enabled: true
+            state: started
+            
+        - name: Configurer le résolveur système
+          ansible.builtin.import_tasks: resolver.yml
+          when: dns_manage_resolver | bool

@@ -1,3 +1,16 @@
 #SPDX-License-Identifier: MIT-0
 ---
-# defaults file for dns
+dns_manage: false
+
+dns_listen_address: ""
+dns_lan_interface: ""
+
+dns_upstream_servers: []
+
+dns_local_domain: ""
+dns_wildcard_ipv4: ""
+
+dns_apt_cache_valid_time: 3600
+
+# Configurer le résolveur système via NetworkManager.
+dns_manage_resolver: false

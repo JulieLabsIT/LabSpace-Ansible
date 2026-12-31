@@ -1,0 +1,25 @@
+# ============================================================
+# LabSpace - DNS
+# Managed by Ansible
+# ============================================================
+
+# Écoute sur l'adresse IPv4 configurée
+listen-address={{ dns_listen_address }}
+bind-dynamic
+
+# Aucun service DHCP sur l'interface LAN
+no-dhcp-interface={{ dns_lan_interface }}
+
+# Serveurs DNS amont
+no-resolv
+{% for server in dns_upstream_servers %}
+server={{ server }}
+{% endfor %}
+
+# Protection de la résolution locale
+domain-needed
+bogus-priv
+
+# Domaine interne et résolution wildcard
+local=/{{ dns_local_domain }}/
+address=/{{ dns_local_domain }}/{{ dns_wildcard_ipv4 }}
