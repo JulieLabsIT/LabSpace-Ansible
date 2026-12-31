@@ -43,6 +43,10 @@ Les services publics passent par Cloudflare et Traefik. PostgreSQL est isolé su
 - **Validation** : simuler les modifications, contrôler l'état réel et vérifier la persistance après redémarrage.
 - **Séparation des secrets** : conserver les données sensibles hors du dépôt Git et utiliser Ansible Vault.
 
+## Configuration de Nexus
+
+Le [guide DNS de Nexus](docs/howto/nexus-dns.md) décrit le bloc `lan` de `configure.yml`. Utilise `--limit nexus` pour isoler le serveur local et `--limit vps01` pour isoler Aegis. Sans limite, les deux groupes sont concernés.
+
 ## État des rôles
 
 | Rôle | Mission | État |
@@ -53,6 +57,7 @@ Les services publics passent par Cloudflare et Traefik. PostgreSQL est isolé su
 | [firewall](roles/firewall/) | Politique UFW, filtrage IPv4/IPv6 et flux routés. | ✅ Validé V1 |
 | [hardening](roles/hardening/) | AppArmor et durcissement des paramètres du noyau. | ✅ Validé V1 |
 | [updates](roles/updates/) | Maintenance APT, mises à jour automatiques, Ubuntu Pro et Livepatch. | ✅ Validé V1 |
+| [dns](roles/dns/) | DNS du LAN avec dnsmasq et gestion facultative du résolveur NetworkManager. | À valider sur Nexus |
 | [wireguard](roles/wireguard/) | Tunnel privé entre Aegis et Nexus et gestion du routage nécessaire. | ✅ Validé V1 |
 | [docker](roles/docker/) | Installation, configuration, sécurisation réseau et validation de Docker. | ✅ Validé V1 |
 | [traefik](roles/traefik/) | Reverse proxy, ACME DNS-01, certificats wildcard, filtrage Cloudflare et authentification mutuelle TLS. | ✅ Validé V1 |
@@ -93,6 +98,7 @@ LabSpace-Ansible/
     ├── firewall/
     ├── hardening/
     ├── updates/
+    ├── dns/
     ├── wireguard/
     ├── docker/
     ├── traefik/

@@ -13,6 +13,10 @@ Exécute les commandes depuis la **racine du dépôt** pour utiliser [ansible.cf
 9. [Déployer PostgreSQL 18](postgresql.md) sur un stockage neuf ou gérer un cluster existant.
 10. [Contrôler les sauvegardes PostgreSQL](postgresql-sauvegardes.md) et tester une restauration isolée.
 
+## Réseau local
+
+[Configurer le DNS de Nexus](nexus-dns.md) pour déployer dnsmasq et tester le résolveur NetworkManager en ciblant uniquement le LAN.
+
 ## Quel fichier modifier ?
 
 | Besoin | Point de départ |

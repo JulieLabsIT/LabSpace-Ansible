@@ -4,7 +4,7 @@ Le projet sépare la création du tunnel et la route de retour. Commence par ide
 
 | Playbook | Cible dans l’inventaire actuel | Effet |
 | --- | --- | --- |
-| [configure.yml](../../playbooks/configure.yml) | Groupe `vps` | Configure le VPS, y compris UFW si activé. Le tunnel se gère séparément. |
+| [configure.yml](../../playbooks/configure.yml) | Groupes `vps` et `lan` | Configure le VPS et applique `common` puis [DNS](nexus-dns.md) aux serveurs LAN. Le tunnel se gère séparément. |
 | [wireguard.yml](../../playbooks/wireguard.yml) | Groupe `wireguard` contenant `vps01` et `nexus` | Configure UFW puis WireGuard sur les deux pairs. |
 | [wireguard-return.yml](../../playbooks/wireguard-return.yml) | `localhost` sur `aetherion` | Ajoute la route de retour sur la machine qui lance Ansible. |
 

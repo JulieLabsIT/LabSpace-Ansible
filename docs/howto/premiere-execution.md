@@ -20,7 +20,7 @@ ansible-playbook playbooks/configure.yml --syntax-check
 ansible-playbook playbooks/configure.yml --limit vps01 --list-hosts
 ```
 
-La dernière commande doit annoncer un seul hôte, `vps01`. Si la liste est vide, vérifie son alias et son appartenance au groupe `vps`. Le contrôle de syntaxe ne teste ni les identifiants ni l’état du serveur.
+La dernière commande doit annoncer `vps01` dans le bloc `vps` et zéro hôte dans le bloc `lan`. Si `vps01` est absent, vérifie son alias et son appartenance au groupe `vps`. Le contrôle de syntaxe ne teste ni les identifiants ni l’état du serveur.
 
 ## 3. Tester la connexion et sudo
 
