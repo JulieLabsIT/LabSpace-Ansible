@@ -1,0 +1,149 @@
+---
+- name: Vérifier la présence de comptes PAM-RSSH
+  ansible.builtin.assert:
+    that:
+      - sudo_pam_rssh_accounts | length > 0
+    fail_msg: "Aucun compte PAM-RSSH n'est configuré."
+
+- name: Vérifier les paramètres des comptes PAM-RSSH
+  ansible.builtin.assert:
+    that:
+      - item.name is match('^[a-z_][a-z0-9_-]*$')
+      - item.name != 'root'
+      - item.ssh_keys | length > 0
+    fail_msg: "Le compte PAM-RSSH est invalide."
+  loop: "{{ sudo_pam_rssh_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Vérifier l'existence des comptes PAM-RSSH
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ item.name }}"
+    fail_key: true
+  loop: "{{ sudo_pam_rssh_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Vérifier le format des clés publiques PAM-RSSH
+  ansible.builtin.assert:
+    that:
+      - item.1.public_key is string
+      - item.1.public_key is match('^sk-ssh-ed25519@openssh[.]com [A-Za-z0-9+/]+={0,2}( [^\\r\\n]+)?\\Z')
+      - item.1.fingerprint is match('^SHA256:[A-Za-z0-9+/]{43}$')
+    fail_msg: "Clé publique ou empreinte PAM-RSSH invalide."
+  loop: "{{ sudo_pam_rssh_accounts | subelements('ssh_keys') }}"
+  loop_control:
+    label: "{{ item.0.name }}"
+
+- name: Vérifier l'empreinte des clés publiques PAM-RSSH
+  ansible.builtin.command:
+    argv:
+      - ssh-keygen
+      - -E
+      - sha256
+      - -lf
+      - /dev/stdin
+    stdin: "{{ item.1.public_key }}"
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: sudo_pam_rssh_key_check
+  failed_when: >-
+    sudo_pam_rssh_key_check.rc != 0 or
+    (sudo_pam_rssh_key_check.stdout.split() | length < 2) or
+    sudo_pam_rssh_key_check.stdout.split()[1] != item.1.fingerprint
+  loop: "{{ sudo_pam_rssh_accounts | subelements('ssh_keys') }}"
+  loop_control:
+    label: "{{ item.0.name }}"
+
+
+- name: Examiner les répertoires des clés PAM-RSSH
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: false
+    get_checksum: false
+  loop:
+    - "{{ sudo_pam_rssh_keys_dir | dirname }}"
+    - "{{ sudo_pam_rssh_keys_dir }}"
+  register: sudo_pam_rssh_keys_directories
+
+- name: Vérifier la sécurité des répertoires des clés
+  ansible.builtin.assert:
+    that:
+      - >-
+        not item.stat.exists or
+        (
+          item.stat.isdir | default(false)
+          and item.stat.uid == 0
+          and item.stat.mode[-2] in ['0', '1', '4', '5']
+          and item.stat.mode[-1] in ['0', '1', '4', '5']
+        )
+    fail_msg: "Répertoire non sécurisé : {{ item.item }}"
+  loop: "{{ sudo_pam_rssh_keys_directories.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Créer le répertoire parent LabSpace si nécessaire
+  ansible.builtin.file:
+    path: "{{ sudo_pam_rssh_keys_dir | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  when: not sudo_pam_rssh_keys_directories.results[0].stat.exists
+
+- name: Créer le répertoire des clés PAM-RSSH
+  ansible.builtin.file:
+    path: "{{ sudo_pam_rssh_keys_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+    follow: false
+
+
+- name: Examiner les fichiers de clés existants
+  ansible.builtin.stat:
+    path: "{{ sudo_pam_rssh_keys_dir }}/{{ item.name }}.keys"
+    follow: false
+    get_checksum: false
+  loop: "{{ sudo_pam_rssh_accounts }}"
+  register: sudo_pam_rssh_existing_keys
+
+- name: Vérifier la sécurité des fichiers de clés existants
+  ansible.builtin.assert:
+    that:
+      - >-
+        not item.stat.exists or
+        (
+          item.stat.isreg | default(false)
+          and item.stat.uid == 0
+          and item.stat.mode[-2] in ['0', '1', '4', '5']
+          and item.stat.mode[-1] in ['0', '1', '4', '5']
+        )
+    fail_msg: "Fichier de clés non sécurisé."
+  loop: "{{ sudo_pam_rssh_existing_keys.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+- name: Déployer les clés publiques PAM-RSSH
+  ansible.builtin.template:
+    src: sudo-keys.j2
+    dest: "{{ sudo_pam_rssh_keys_dir }}/{{ sudo_pam_rssh_account.name }}.keys"
+    owner: root
+    group: root
+    mode: '0600'
+    backup: true
+    follow: false
+  loop: "{{ sudo_pam_rssh_accounts }}"
+  loop_control:
+    loop_var: sudo_pam_rssh_account
+    label: "{{ sudo_pam_rssh_account.name }}"
+  when: >-
+    not ansible_check_mode or
+    sudo_pam_rssh_keys_directories.results[1].stat.exists
+  diff: false
+
+  

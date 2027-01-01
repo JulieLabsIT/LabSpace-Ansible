@@ -1,0 +1,55 @@
+---
+- name: Exécuter les contrôles préalables PAM-RSSH
+  ansible.builtin.include_tasks:
+    file: preflight.yml
+    apply:
+      tags:
+        - sudo
+  when: sudo_pam_rssh_enabled | bool
+  tags:
+    - sudo
+
+- name: Préparer l'installation PAM-RSSH
+  ansible.builtin.include_tasks:
+    file: install.yml
+    apply:
+      tags:
+        - sudo
+  when: sudo_pam_rssh_enabled | bool
+  tags:
+    - sudo
+
+- name: Valider l'installation PAM-RSSH
+  ansible.builtin.include_tasks:
+    file: validation.yml
+    apply:
+      tags:
+        - sudo
+  when:
+    - sudo_pam_rssh_enabled | bool
+    - not ansible_check_mode
+  tags:
+    - sudo
+
+- name: Préparer les clés publiques PAM-RSSH
+  ansible.builtin.include_tasks:
+    file: keys.yml
+    apply:
+      tags:
+        - sudo
+  when: sudo_pam_rssh_enabled | bool
+  tags:
+    - sudo
+
+- name: Activer PWM-RSSH dans sudo
+  ansible.builtin.include_tasks:
+    file: pam.yml
+    apply:
+      tags:
+        - sudo
+  when:
+    - sudo_pam_rssh_enabled | bool
+    - sudo_pam_rssh_activate | bool
+  tags:
+    - sudo
+    

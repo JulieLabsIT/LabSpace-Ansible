@@ -1,0 +1,28 @@
+---
+# Activation explicite de PAM-RSSH.
+sudo_pam_rssh_enabled: false
+
+# Activer l'intégration de PAM-RSSH dans sudo.
+sudo_pam_rssh_activate: false
+
+# Version du module PAM-RSSH.
+sudo_pam_rssh_version: "4"
+
+# Architecture compatible avec le module.
+sudo_pam_rssh_architecture: x86_64
+
+# Artefact source sur le contrôleur Ansible.
+sudo_pam_rssh_artifact: ""
+sudo_pam_rssh_sha256: ""
+
+# Répertoire d'installation du module.
+sudo_pam_rssh_install_dir: /usr/local/lib/labspace/pam
+
+# Répertoire des clés publiques dédiées à sudo.
+sudo_pam_rssh_keys_dir: /etc/labspace/sudo
+
+# Chemin de la bibliothèque versionnée.
+sudo_pam_rssh_module_path: "{{ sudo_pam_rssh_install_dir }}/libpam_rssh_v{{ sudo_pam_rssh_version }}.so"
+
+# Comptes et clés publiques autorisés pour PAM-RSSH.
+sudo_pam_rssh_accounts: []

@@ -50,6 +50,10 @@
       tags:
         - users
 
+    - role: sudo
+      tags:
+        - sudo
+        
     - role: ssh
       tags:
         - ssh

@@ -1,0 +1,27 @@
+---
+- name: Lire la configuration PAM de sudo
+  ansible.builtin.slurp:
+    src: /etc/pam.d/sudo
+  register: sudo_pam_rssh_pam_config
+
+- name: Vérifier la présence de la pile common-auth
+  ansible.builtin.assert:
+    that:
+      - >-
+        (sudo_pam_rssh_pam_config.content | b64decode |
+        regex_findall('(?m)^[ \t]*@include[ \t]+common-auth[ \t]*$') |
+        length) == 1
+    fail_msg: "La structure PAM de sudo ne correspond pas à celle attendue."
+
+- name: Intégrer PAM-RSSH dans sudo
+  ansible.builtin.blockinfile:
+    path: /etc/pam.d/sudo
+    marker: "# {mark} LABSPACE PAM-RSSH"
+    insertbefore: '^[ \t]*@include[ \t]+common-auth[ \t]*$'
+    prepend_newline: true
+    append_newline: true
+    block: |
+      auth sufficient {{ sudo_pam_rssh_module_path }} auth_key_file={{ sudo_pam_rssh_keys_dir }}/${user}.keys cue
+    backup: true
+    create: false
+    

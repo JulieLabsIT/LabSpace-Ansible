@@ -1,0 +1,3 @@
+{% for key in sudo_pam_rssh_account.ssh_keys %}
+{{ key.public_key }}
+{% endfor %}

@@ -1,0 +1,67 @@
+---
+- name: Vérifier la compatibilité du système avec PAM-RSSH
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname in (groups['lan'] | default([]))
+      - inventory_hostname not in (groups['vps'] | default([]))
+      - ansible_facts['os_family'] == 'Debian'
+      - ansible_facts['architecture'] == sudo_pam_rssh_architecture
+    fail_msg: "Le système cible n'est pas compatible avec ce déploiement PAM-RSSH."
+    success_msg: "Le système cible est compatible avec PAM-RSSH."
+
+- name: Vérifier les paramètres de déploiement PAM-RSSH
+  ansible.builtin.assert:
+    that:
+      - sudo_pam_rssh_version is string
+      - sudo_pam_rssh_version is match('^[0-9]+([.][0-9]+)*$')
+      - sudo_pam_rssh_architecture in ['x86_64', 'aarch64']
+      - sudo_pam_rssh_artifact is match('^/')
+      - sudo_pam_rssh_sha256 is match('^[a-f0-9]{64}$')
+    fail_msg: "Les paramètres de déploiement PAM-RSSH sont invalides."
+    success_msg: "Les paramètres PAM-RSSH sont valides."
+
+- name: Examiner l'artefact PAM-RSSH sur le contrôleur
+  ansible.builtin.stat:
+    path: "{{ sudo_pam_rssh_artifact }}"
+    checksum_algorithm: sha256
+    follow: false
+  delegate_to: localhost
+  become: false
+  register: sudo_pam_rssh_source
+
+- name: Vérifier l'intégrité de l'artefact PAM-RSSH
+  ansible.builtin.assert:
+    that:
+      - sudo_pam_rssh_source.stat.exists
+      - sudo_pam_rssh_source.stat.isreg | default(false)
+      - sudo_pam_rssh_source.stat.checksum | default('') == sudo_pam_rssh_sha256
+    fail_msg: "L'artefact PAM-RSSH est absent, invalide ou son empreinte diffère."
+    success_msg: "L'intégrité de l'artefact PAM-RSSH est confirmée."
+
+- name: Examiner l'en-tête ELF de PAM-RSSH
+  ansible.builtin.command:
+    argv:
+      - readelf
+      - -h
+      - "{{ sudo_pam_rssh_artifact }}"
+  environment:
+    LC_ALL: C
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  register: sudo_pam_rssh_elf
+
+- name: Vérifier l'architecture de la bibliothèque PAM-RSSH
+  vars:
+    sudo_pam_rssh_elf_machines:
+      x86_64: "Advanced Micro Devices X86-64"
+      aarch64: "AArch64"
+  ansible.builtin.assert:
+    that:
+      - "'ELF64' in sudo_pam_rssh_elf.stdout"
+      - sudo_pam_rssh_elf.stdout is search('Type:[ ]+DYN')
+      - sudo_pam_rssh_elf_machines[sudo_pam_rssh_architecture] in sudo_pam_rssh_elf.stdout
+    fail_msg: "La bibliothèque ELF ne correspond pas à l'architecture attendue."
+    success_msg: "Le format et l'architecture ELF sont conformes."
+    

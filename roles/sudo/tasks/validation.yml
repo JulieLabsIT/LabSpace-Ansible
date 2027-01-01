@@ -1,0 +1,21 @@
+---
+- name: Vérifier les dépendances dynamiques PAM-RSSH
+  ansible.builtin.command:
+    argv:
+      - ldd
+      - -r
+      - "{{ sudo_pam_rssh_module_path }}"
+  environment:
+    LC_ALL: C
+  become: false
+  changed_when: false
+  register: sudo_pam_rssh_ldd
+  failed_when: >-
+    sudo_pam_rssh_ldd.rc != 0 or
+    'not found' in ((sudo_pam_rssh_ldd.stdout ~ sudo_pam_rssh_ldd.stderr) | lower) or
+    'undefined symbol' in ((sudo_pam_rssh_ldd.stdout ~ sudo_pam_rssh_ldd.stderr) | lower)
+
+- name: Afficher les dépendances dynamiques PAM-RSSH
+  ansible.builtin.debug:
+    var: sudo_pam_rssh_ldd.stdout_lines
+    
