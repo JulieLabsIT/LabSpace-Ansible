@@ -21,22 +21,20 @@ ansible-galaxy collection list ansible.posix
 
 [requirements.yml](../../requirements.yml) fournit `community.general` et `community.docker`. Si tu as déjà suivi le guide de première exécution, ajoute la collection du module `ansible.posix.sysctl` avec `ansible-galaxy collection install ansible.posix:2.2.2`. Pour installer les trois collections depuis Git, utilise `ansible-galaxy collection install -r requirements-git.yml`.
 
-Après un nouveau clonage, le [modèle d’inventaire](../../inventories/production/hosts.example.yml) contient seulement le groupe `vps`. Dans ton inventaire privé, ajoute ce bloc sous `all.children`, au même niveau que `vps`. Adapte l’adresse et le compte d’exemple.
+Dans [l’inventaire sélectionné](inventaire.md#gestion-des-inventaires-privés-avec-git-worktrees), déclare les paramètres de connexion de `vps01` dans `vps` et ceux de `nexus` dans `lan`. Référence ensuite les deux alias sous `all.children.wireguard`.
 
 ```yaml
 wireguard:
   hosts:
     vps01: {}
-    nexus:
-      ansible_host: 192.0.2.20
-      ansible_user: admin
+    nexus: {}
 ```
 
-Ansible reconnaît le même alias `vps01` dans les deux groupes. Il réutilise donc ses paramètres SSH. La variable `hostvars['vps01'].wireguard_public_key` permet à `nexus` de lire la clé publique du VPS. Même avec `--limit nexus`, garde les deux hôtes dans l’inventaire pour que cette référence fonctionne.
+Ansible réutilise les paramètres SSH associés à chaque alias. La variable `hostvars['vps01'].wireguard_public_key` permet à `nexus` de lire la clé publique du VPS. Même avec `--limit nexus`, garde les deux hôtes dans l’inventaire pour que cette référence fonctionne.
 
 ## 2. Décrire les deux extrémités
 
-Dans `inventories/production/host_vars/`, chaque hôte a son fichier. Consulte les [valeurs par défaut](../../roles/wireguard/defaults/main.yml) et le [modèle de configuration](../../roles/wireguard/templates/wireguard.conf.j2) pour suivre la transformation du YAML en fichier WireGuard.
+Dans `host_vars/`, à côté de l’inventaire sélectionné, chaque hôte a son fichier. Consulte les [valeurs par défaut](../../roles/wireguard/defaults/main.yml) et le [modèle de configuration](../../roles/wireguard/templates/wireguard.conf.j2) pour suivre la transformation du YAML en fichier WireGuard.
 
 | Variable | Utilisation |
 | --- | --- |

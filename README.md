@@ -176,7 +176,7 @@ Il est recommandé de conserver une source d'inventaire privée indépendante de
 
 Ansible permet de sélectionner un inventaire externe à l'aide de l'option `-i` ou de la variable d'environnement `ANSIBLE_INVENTORY`.
 
-Les répertoires `host_vars` et `group_vars` associés doivent rester accessibles dans l'organisation retenue.
+Conserve `host_vars` et `group_vars` à côté de l'inventaire effectivement sélectionné. Le [guide d'inventaire](docs/howto/inventaire.md#gestion-des-inventaires-privés-avec-git-worktrees) détaille les méthodes de sélection.
 
 Avant chaque intervention, vérifier l'inventaire effectivement chargé :
 
@@ -210,7 +210,7 @@ ansible-galaxy collection install -r requirements-git.yml
 
 Préparer ensuite :
 
-- L'inventaire de production à partir de `inventories/production/hosts.example.yml`.
+- L'inventaire de production existant ou, si tu pars de zéro, un inventaire construit à partir de `inventories/production/hosts.example.yml`.
 - Les groupes nécessaires aux machines administrées.
 - Les variables privées de chaque hôte.
 - Les clés SSH et l'accès au Vault.

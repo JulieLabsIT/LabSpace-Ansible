@@ -10,7 +10,10 @@ Les mentions « V1 » correspondent à la validation fonctionnelle des rôles et
 
 ## [Non publié]
 
-Les prochaines évolutions seront consignées dans cette section.
+### Documentation
+
+- Documenter la sélection d’un inventaire privé avec Git worktrees et utiliser la même source dans les guides de déploiement.
+- Préciser l’état de validation du verrou partagé dans le guide de restauration PostgreSQL.
 
 Les travaux prévus figurent dans la [roadmap](ROADMAP.md).
 

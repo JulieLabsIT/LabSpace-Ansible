@@ -4,7 +4,7 @@
 
 ## 1. Préparer l’inventaire
 
-Sur un nouveau clone, [initialise l’inventaire local](inventaire.md#déclarer-une-cible). Dans `inventories/production/hosts.yml`, ajoute ce bloc sous `all.children`, au même niveau que `vps`. Les valeurs sont fictives. Si Nexus appartient déjà à `wireguard`, réutilise le même alias et définis ses paramètres de connexion une seule fois.
+[Sélectionne ton inventaire](inventaire.md#gestion-des-inventaires-privés-avec-git-worktrees) ou [initialise-en un](inventaire.md#déclarer-une-cible) si nécessaire. Dans le fichier d’inventaire sélectionné, ajoute ce bloc sous `all.children`, au même niveau que `vps`. Les valeurs sont fictives. Si Nexus appartient déjà à `wireguard`, réutilise le même alias et définis ses paramètres de connexion une seule fois.
 
 ```yaml
 lan:
@@ -14,7 +14,7 @@ lan:
       ansible_user: admin
 ```
 
-Dans `inventories/production/host_vars/nexus.yml`, les deux adresses ont des fonctions différentes. Nexus répond aux requêtes DNS. Aetherion héberge les services vers lesquels les noms locaux doivent pointer.
+Règle les deux adresses dans `host_vars/nexus.yml` à côté de l’inventaire sélectionné. Nexus répond aux requêtes DNS. Aetherion héberge les services vers lesquels les noms locaux doivent pointer.
 
 ```yaml
 nexus_lan_ip: "192.0.2.3"

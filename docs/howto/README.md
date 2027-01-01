@@ -1,9 +1,9 @@
 # Administrer les serveurs LabSpace avec Ansible
 
-Exécute les commandes depuis la **racine du dépôt** pour utiliser [ansible.cfg](../../ansible.cfg). Ton poste de contrôle lit les fichiers du projet et se connecte aux serveurs en SSH.
+Exécute les commandes depuis la **racine du dépôt** pour utiliser [ansible.cfg](../../ansible.cfg). Ton poste de contrôle lit les fichiers du projet et se connecte aux serveurs en SSH. [Sélectionne ton inventaire](inventaire.md#gestion-des-inventaires-privés-avec-git-worktrees) avant de suivre les guides et garde la même source pour les commandes et les modifications de variables.
 
 1. [Préparer et configurer un premier VPS](premiere-execution.md) pour passer des vérifications locales au déploiement.
-2. [Ajouter un VPS et gérer les secrets](inventaire.md) pour adapter les comptes, les clés et les variables.
+2. [Gérer les inventaires et les secrets](inventaire.md) pour déclarer les cibles et adapter les comptes, les clés et les variables.
 3. [Lire et modifier un rôle](roles.md) pour comprendre les tâches, les conditions, les tags et les résultats.
 4. [Configurer les mises à jour et Ubuntu Pro](updates.md) pour comprendre le rôle `updates` et le tester sur un VPS.
 5. [Configurer WireGuard, UFW et la route de retour](wireguard.md) pour relier le VPS au réseau local.
@@ -23,7 +23,7 @@ Exécute les commandes depuis la **racine du dépôt** pour utiliser [ansible.cf
 | Besoin | Point de départ |
 | --- | --- |
 | Changer l’adresse, le port ou le compte de connexion | [Modèle d’inventaire](../../inventories/production/hosts.example.yml) |
-| Personnaliser une machine | `inventories/production/host_vars/<alias>.yml` |
+| Personnaliser une machine | `host_vars/<alias>.yml` à côté de l’inventaire sélectionné |
 | Changer l’ordre des rôles | [configure.yml](../../playbooks/configure.yml) |
 | Voir les options disponibles | [Système](../../roles/common/defaults/main.yml), [comptes](../../roles/users/defaults/main.yml), [SSH](../../roles/ssh/defaults/main.yml), [UFW](../../roles/firewall/defaults/main.yml), [noyau](../../roles/hardening/defaults/main.yml), [mises à jour](../../roles/updates/defaults/main.yml), [WireGuard](../../roles/wireguard/defaults/main.yml), [Docker](../../roles/docker/defaults/main.yml), [Traefik](../../roles/traefik/defaults/main.yml), [PostgreSQL](../../roles/postgresql/defaults/main.yml) |
 | Comprendre les contrôles de connexion | [preflight.yml](../../playbooks/preflight.yml) |

@@ -13,6 +13,8 @@ Vérifie que la ligne `config file` désigne le fichier du projet. Si la collect
 
 ## 2. Vérifier la cible sans ouvrir de connexion
 
+Sur le contrôleur Ansible, depuis la racine du worktree, [sélectionne ton inventaire](inventaire.md#gestion-des-inventaires-privés-avec-git-worktrees) avant de vérifier le ciblage.
+
 ```bash
 ansible-inventory --graph
 ansible-playbook playbooks/preflight.yml --syntax-check

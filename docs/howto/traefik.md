@@ -16,7 +16,7 @@ Si la collection manque, lance `ansible-galaxy collection install -r requirement
 
 ## 2. Comprendre les adresses avant de publier les ports
 
-Voici un exemple pour un **nouvel hôte de test** dans `inventories/production/host_vars/<alias>.yml`. Sur un hôte déjà en service, examine les valeurs existantes avant de changer les adresses ou ACME.
+Voici un exemple pour un **nouvel hôte de test** dans `host_vars/<alias>.yml` à côté de [l’inventaire sélectionné](inventaire.md#gestion-des-inventaires-privés-avec-git-worktrees). Sur un hôte déjà en service, examine les valeurs existantes avant de changer les adresses ou ACME.
 
 ```yaml
 traefik_manage: true
