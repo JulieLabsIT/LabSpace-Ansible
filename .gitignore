@@ -3,6 +3,8 @@ inventories/*/hosts.yml
 inventories/*/host_vars/
 inventories/*/group_vars/
 
+private
+
 # Ansible
 *.retry
 .ansible/
