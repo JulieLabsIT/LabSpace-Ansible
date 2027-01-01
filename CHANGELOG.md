@@ -4,21 +4,120 @@
 
 Ce document consigne les évolutions significatives et les validations de LabSpace-Ansible.
 
-L'historique initial est consolidé à partir des travaux et résultats de tests des 27 au 29 décembre 2026. Il ne prétend pas reconstituer chaque commit Git. Les mentions « V1 » correspondent à la validation des rôles et non à des tags de version créés dans Git.
+L'historique initial est consolidé à partir des travaux et résultats de tests réalisés depuis le 27 décembre 2026. Il ne prétend pas reconstituer chaque commit Git.
+
+Les mentions « V1 » correspondent à la validation fonctionnelle des rôles et des services dans leur périmètre d'utilisation, et non à des tags de version créés dans Git.
 
 ## [Non publié]
 
+Les prochaines évolutions seront consignées dans cette section.
+
+Les travaux prévus figurent dans la [roadmap](ROADMAP.md).
+
+## 1er janvier 2027 — Nexus v2 et infrastructure LAN V1
+
 ### Ajouté
 
-- Gestion des comptes et du durcissement SSH dans le bloc `lan` de `configure.yml`.
-- Rôle facultatif `logging` pour le journal persistant de Nexus, avec limites d’espace, rotation et rétention configurables.
+- Intégration de Nexus v2, basé sur un Raspberry Pi 5 équipé de Raspberry Pi OS Lite 64 bits, Debian 13.
+- Groupe `lan` dans l'organisation des inventaires.
+- Bloc de configuration dédié aux équipements LAN dans `configure.yml`.
+- Gestion des comptes utilisateurs et de leurs clés publiques sur les serveurs LAN.
+- Intégration du durcissement OpenSSH dans le bloc LAN.
+- Rôle `dns` pour le déploiement et la configuration de dnsmasq.
+- Gestion de la résolution des noms du domaine interne vers l'adresse IPv4 configurée.
+- Transmission des requêtes externes vers des serveurs DNS amont déclarés dans l'inventaire.
+- Gestion facultative du résolveur système via NetworkManager.
+- Déploiement d'une configuration DNS dédiée dans `/etc/dnsmasq.d/99-labspace.conf`.
+- Validation du fragment de configuration dnsmasq avant son installation.
+- Activation du service DNS au démarrage et redémarrage conditionnel lors d'une modification.
+- Rôle facultatif `logging` pour la journalisation persistante avec systemd-journald.
+- Déploiement du fragment `90-labspace-journald.conf`.
+- Configuration des limites d'espace disque, de taille des fichiers, de rotation et de rétention des journaux.
+- Validation des paramètres de journalisation avant leur déploiement.
+- Redémarrage conditionnel de journald et transfert des entrées en attente vers le stockage persistant.
+- Contrôle de l'état du service journald après application de la configuration.
+
+### Modifié
+
+- Remplacement de l'ancien équipement Nexus par un Raspberry Pi 5.
+- Utilisation d'une adresse IPv4 statique sur l'interface Ethernet.
+- Désactivation de l'interface Wi-Fi.
+- Adaptation des règles UFW de transit à l'interface Ethernet.
+- Remplacement du paquet `dnsutils` par `bind9-dnsutils` dans les prérequis communs.
+- Séparation des configurations VPS et LAN dans `configure.yml`.
+- Organisation des travaux Git avec des branches et worktrees distincts.
+- Exclusion des entrées nommées `private` du suivi Git, y compris les liens symboliques correspondants.
+- Élargissement progressif du périmètre de LabSpace-Ansible aux équipements Debian ARM64.
+
+### Corrigé
+
+- Comportement observé lors de l'installation des paquets essentiels sur Debian : Ansible signalait un changement malgré l'absence de nouveaux paquets installés.
+- Configuration du résolveur de Nexus pour utiliser son propre service DNS au lieu des serveurs DNS annoncés par la box.
+- Adaptation des règles réseau précédemment associées à l'interface Wi-Fi.
+
+### Sécurité et maintenance
+
+- Restriction des accès SSH et DNS de Nexus au réseau local conformément à la politique UFW définie.
+- Maintien des clés privées WireGuard dans Ansible Vault.
+- Séparation des autorisations de trafic local et du trafic routé entre WireGuard et le LAN.
+- Désactivation du service DHCP de dnsmasq sur l'interface LAN.
+- Protection contre les boucles de résolution DNS par l'utilisation de serveurs amont explicitement configurés et de la directive `no-resolv`.
+- Configuration de journald adaptée aux contraintes de stockage du Raspberry Pi.
+- Maintien des inventaires réels et des secrets hors du dépôt Git.
+
+### Validation
+
+- Connexion Ansible et élévation des privilèges sur Nexus v2.
+- Installation et contrôle des prérequis communs.
+- Résolution des noms internes depuis le réseau local.
+- Résolution des domaines externes.
+- Configuration du résolveur système via NetworkManager.
+- Handshakes WireGuard opérationnels entre Nexus et Aegis.
+- Communication bidirectionnelle dans le tunnel sans perte lors des tests.
+- Vérification du transfert IPv4.
+- Vérification des règles UFW associées aux services locaux et aux flux routés.
+- Vérification de la configuration effective de journald, avec stockage persistant actif.
+- Vérification de l'espace occupé par les journaux.
+- Idempotence des rôles et playbooks testés.
+
+Résultats significatifs :
+
+| Périmètre | Résultat |
+| --- | --- |
+| Prévalidation | `ok=4 changed=0 unreachable=0 failed=0 skipped=0` |
+| Préconfiguration commune | `ok=3 changed=0 unreachable=0 failed=0 skipped=11` |
+| DNS | `ok=6 changed=0 unreachable=0 failed=0 skipped=0` |
+| WireGuard et pare-feu | `ok=22 changed=0 unreachable=0 failed=0 skipped=3` |
+| Journalisation | `ok=7 changed=0 unreachable=0 failed=0 skipped=0` |
+
+Le projet dispose désormais d'un socle système et réseau élargi comprenant dix rôles fonctionnellement validés sur les douze rôles prévus.
 
 ### Documentation
 
-- Actualisation du README, de la roadmap et du changelog après les validations Traefik et PostgreSQL.
-- Priorisation de la migration d'ElpisDD ; distinction entre les fonctionnalités éprouvées et les validations restantes.
+- Ajout du [guide de configuration DNS de Nexus](docs/howto/nexus-dns.md).
+- Ajout du [guide de journalisation persistante](docs/howto/nexus-journald.md).
+- Actualisation des guides WireGuard, Docker et de première exécution pour tenir compte des groupes VPS et LAN.
+- Actualisation du README avec l'architecture Nexus v2 et les nouveaux rôles.
+- Actualisation de la roadmap avec les phases dédiées à Nexus v2 et Aetherion v2.
+- Distinction entre validation fonctionnelle, idempotence et reconstruction intégrale.
+- Correction du suivi de l'implémentation du verrou partagé PostgreSQL.
 
-Les travaux prévus figurent dans la [roadmap](ROADMAP.md).
+### Organisation du projet
+
+- Fusion du chantier `feature/nexus` dans `main`.
+- Clôture fonctionnelle du chantier Nexus v2.
+- Réorientation des priorités vers la préparation d'Aetherion v2.
+- Report des améliorations d'infrastructure non indispensables à la reprise du développement d'ElpisDD.
+
+### Points ouverts
+
+- Validation globale de Nexus après redémarrage.
+- Vérification de la conservation des journaux des démarrages précédents.
+- Documentation de la préparation initiale du Raspberry Pi.
+- Documentation de la gestion des inventaires privés avec Git worktrees.
+- Adaptation éventuelle des rôles de maintenance et de durcissement aux particularités de Debian.
+
+Ces points ne bloquent pas la clôture fonctionnelle du chantier Nexus v2.
 
 ## 29 décembre 2026 — PostgreSQL 18 et sauvegardes V1
 
@@ -29,6 +128,7 @@ Les travaux prévus figurent dans la [roadmap](ROADMAP.md).
 - Réseau interne `labspace-db`, configuration HBA et SCRAM, stockage persistant et service systemd.
 - Script `labspace-postgresql-backup` : export des objets globaux et des bases en format custom, métadonnées, manifeste SHA-256, verrouillage des opérations de sauvegarde et publication atomique.
 - Script `labspace-postgresql-restore-test` : restauration des rôles et des bases dans un conteneur temporaire sans réseau ni montage des données de production, puis nettoyage du volume anonyme.
+- Verrou partagé dans le script de restauration afin de protéger les archives contre leur suppression pendant les opérations de restauration.
 - Service et timer `labspace-postgresql-backup` (03:15 Europe/Paris, rattrapage des exécutions manquées), service durci et vérifié.
 - Intégration Healthchecks.io via les hooks systemd, secret protégé dans Vault, transmission du démarrage et du résultat sans exposer les données de sauvegarde.
 - Script de rétention : 14 jours, minimum trois sauvegardes, simulation par défaut.
@@ -40,16 +140,23 @@ Les travaux prévus figurent dans la [roadmap](ROADMAP.md).
 - Idempotence du déploiement PostgreSQL avant les extensions de sauvegarde : `ok=31 changed=0 unreachable=0 failed=0 skipped=23`.
 - Sauvegarde des archives avec répertoires 0700, fichiers 0600 et contrôles SHA-256 réussis.
 - Restauration réelle de la base témoin `labspace_backup_probe` ; valeur `1|LabSpace-restore-ok` retrouvée.
-- Service de sauvegarde exécuté via systemd et terminé avec `Result=success` et `ExecMainStatus=0`. Timer vérifié pour le 30 décembre à 03:15 CET.
+- Service de sauvegarde exécuté via systemd et terminé avec `Result=success` et `ExecMainStatus=0`.
+- Timer vérifié pour le 30 décembre à 03:15 CET.
 - Signaux Healthchecks start/success reçus et sonde au vert.
 - Simulation de la rétention réussie : trois sauvegardes protégées par le minimum et une quatrième conservée par ancienneté, aucune archive expirée.
 - Dernier déploiement du rôle : `ok=41 changed=3 unreachable=0 failed=0 skipped=23` (déploiement de la rétention, pas un test final d'idempotence).
 
 ### Points ouverts
 
-- Verrou partagé pour les restaurations, test de suppression d'archives expirées hors production et activation de la rétention.
-- Première exécution nocturne du timer, test de réception d'une alerte d'échec et rejeu idempotent après les dernières extensions.
-- Sauvegarde chiffrée externalisée, essais de récupération et migration des données ElpisDD. Les sauvegardes locales ne constituent pas encore un plan de reprise complet.
+- Validation fonctionnelle du verrou partagé pour les restaurations.
+- Test de suppression d'archives expirées hors production et activation de la rétention.
+- Première exécution nocturne du timer.
+- Test de réception d'une alerte d'échec.
+- Rejeu idempotent après les dernières extensions.
+- Sauvegarde chiffrée externalisée et essais de récupération.
+- Migration des données ElpisDD.
+
+Les sauvegardes locales ne constituent pas encore un plan de reprise complet.
 
 ## 29 décembre 2026 — Reverse proxy et exposition publique V1
 
@@ -80,7 +187,9 @@ Les travaux prévus figurent dans la [roadmap](ROADMAP.md).
 
 ### Points ouverts
 
-- Vérification du renouvellement automatique des certificats en conditions réelles, supervision Upptime et stabilité IPv6 publique.
+- Vérification du renouvellement automatique des certificats en conditions réelles.
+- Supervision Upptime.
+- Surveillance de la stabilité IPv6 publique.
 - Migration d'ElpisDD derrière Traefik, sans exposition directe de la base ou des services internes.
 
 ## 28 décembre 2026 — Docker V1
@@ -201,6 +310,8 @@ vps01 : ok=36 changed=0 unreachable=0 failed=0 skipped=1
 - Idempotence du rôle hardening confirmée : `ok=7 changed=0 unreachable=0 failed=0`.
 - Audit global de persistance du durcissement à compléter.
 
+---
+
 ## Gestion des prochaines entrées
 
 Ajouter les nouvelles évolutions dans la section `[Non publié]` en distinguant, lorsque pertinent :
@@ -211,6 +322,45 @@ Ajouter les nouvelles évolutions dans la section `[Non publié]` en distinguant
 - **Sécurité** : modifications de protection et de maintenance.
 - **Supprimé** : éléments retirés.
 - **Validation** : résultats de tests significatifs.
+- **Documentation** : nouveaux guides et évolutions documentaires.
+- **Organisation du projet** : changements significatifs dans les méthodes de travail.
 
-Lorsqu'un jalon ou une version est réellement validé, déplacer les entrées concernées sous sa date ou son numéro de version. Réserver les tâches futures à la roadmap.
+Lorsqu'un jalon ou une version est réellement validé, déplacer les entrées concernées sous sa date ou son numéro de version.
 
+Les validations doivent refléter les tests réellement effectués. La présence d'une fonctionnalité dans le code ne constitue pas à elle seule une validation sur l'infrastructure cible.
+
+Réserver les tâches futures à la [roadmap](ROADMAP.md).
+
+## Convention des commits
+
+Le projet privilégie une convention de messages inspirée des Conventional Commits :
+
+```text
+<type>(<périmètre>): <description>
+```
+
+Principaux types utilisés :
+
+| Type | Utilisation |
+| --- | --- |
+| `feat` | Nouvelle fonctionnalité ou nouveau rôle. |
+| `fix` | Correction d'un comportement incorrect. |
+| `docs` | Documentation. |
+| `refactor` | Réorganisation du code sans changement fonctionnel attendu. |
+| `test` | Ajout ou modification de tests. |
+| `chore` | Maintenance du dépôt et de son environnement. |
+| `build` | Dépendances et processus de construction. |
+| `ci` | Intégration continue. |
+
+Exemples :
+
+```text
+feat(nexus): configurer la journalisation persistante
+fix(common): garantir l'idempotence des paquets essentiels
+docs(roadmap): actualiser les priorités de LabSpace
+chore(git): ignorer le répertoire private
+```
+
+Les messages doivent décrire clairement le changement effectué.
+
+Un corps de commit peut compléter le titre afin de préciser le contexte, les motivations, les limites et les validations réalisées.
