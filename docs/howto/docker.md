@@ -13,7 +13,7 @@ ip -br link
 ip -4 route show
 ```
 
-Dans `inventories/production/host_vars/vps01.yml`, adapte les entrées existantes. Cet exemple correspond à un VPS avec une interface externe et un tunnel WireGuard.
+Dans `host_vars/vps01.yml` à côté de [l’inventaire sélectionné](inventaire.md#gestion-des-inventaires-privés-avec-git-worktrees), adapte les entrées existantes. Cet exemple correspond à un VPS avec une interface externe et un tunnel WireGuard.
 
 ```yaml
 docker_manage: true

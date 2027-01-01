@@ -4,7 +4,7 @@ Le rôle `logging` configure le journal système de Nexus. Il est appelé dans l
 
 ## 1. Activer la gestion dans l’inventaire
 
-Dans `inventories/production/host_vars/nexus.yml`, ajoute cette variable après avoir [préparé l’inventaire LAN](nexus-dns.md#1-préparer-linventaire).
+Après avoir [préparé l’inventaire LAN](nexus-dns.md#1-préparer-linventaire), ajoute cette variable dans `host_vars/nexus.yml` à côté de l’inventaire sélectionné.
 
 ```yaml
 logging_manage: true

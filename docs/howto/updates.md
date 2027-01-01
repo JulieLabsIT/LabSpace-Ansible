@@ -16,7 +16,7 @@ Le tag `updates` couvre les deux parties. Le passer avec `--tags updates` conser
 
 Le rôle installe les outils de maintenance, écrit [le modèle Jinja](../../roles/updates/templates/90-labspace-updates.conf.j2) dans `/etc/apt/apt.conf.d/90-labspace-updates.conf`, puis démarre et active les minuteurs `apt-daily.timer` et `apt-daily-upgrade.timer`.
 
-Voici les valeurs par défaut que tu peux personnaliser dans `inventories/production/host_vars/vps01.yml`. Modifie les clés existantes pour éviter les doublons.
+Voici les valeurs par défaut que tu peux personnaliser dans `host_vars/vps01.yml` à côté de [l’inventaire sélectionné](inventaire.md#gestion-des-inventaires-privés-avec-git-worktrees). Modifie les clés existantes pour éviter les doublons.
 
 ```yaml
 updates_package_lists_interval: 1

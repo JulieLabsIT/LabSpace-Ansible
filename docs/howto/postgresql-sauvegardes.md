@@ -69,13 +69,15 @@ Choisis un dossier complet dans la liste de l’étape 1. Remplace le nom d’ex
 sudo /usr/local/sbin/labspace-postgresql-restore-test /var/backups/labspace/postgresql/postgresql-20261229T021500Z
 ```
 
-Le [test](../../roles/postgresql/templates/labspace-postgresql-restore-test.sh.j2) est manuel. Il demande un sous-dossier direct de la racine des sauvegardes et refuse de s’exécuter pendant une sauvegarde ou une rétention.
+Le [test](../../roles/postgresql/templates/labspace-postgresql-restore-test.sh.j2) est manuel. Il demande un sous-dossier direct de la racine des sauvegardes.
 
 1. Il vérifie les empreintes et la liste des bases.
 2. Il récupère l’identifiant de l’image du conteneur source. Ce conteneur doit encore exister. Le script utilise le chemin de données de PostgreSQL 18.
 3. Il lance `labspace-postgresql-restore-test` sans réseau, avec un volume temporaire et un compte administrateur distinct.
 4. Il restaure les objets globaux puis les bases dans cette instance. Il vérifie chaque connexion et, si `labspace_backup_probe.dump` existe, la valeur témoin `1|LabSpace-restore-ok`.
 5. Il annonce `LabSpace: restauration validée.` puis tente de supprimer le conteneur, son volume et les secrets temporaires. Vérifie aussi que la commande se termine sans erreur.
+
+La version du script présente dans le dépôt prend un verrou partagé sur le fichier que les scripts de sauvegarde et de rétention verrouillent en exclusif. Si l’un des deux détient le verrou, la restauration s’arrête. Tant que la restauration le détient, ces deux opérations ne peuvent pas prendre le verrou exclusif. La présence de cette version sur la cible et l’exclusion mutuelle restent à confirmer avant d’activer la suppression réelle des archives.
 
 Ce test ne remplace aucune base de production. Il dépend de l’image locale et du conteneur source. Une reprise après perte totale du serveur nécessite donc une procédure distincte.
 
@@ -85,7 +87,7 @@ Avec `postgresql_backup_healthchecks_enabled: true`, renseigne `vault_postgresql
 
 | Symptôme | Première vérification |
 | --- | --- |
-| Sauvegarde ou rétention déjà en cours | Consulter le journal et attendre la fin de l’opération qui détient le verrou. |
+| Opération déjà en cours | Consulter le journal et attendre la fin de la sauvegarde, de la restauration ou de la rétention qui détient le verrou. |
 | Empreinte incorrecte | Conserver les archives, identifier le fichier affecté et tester une autre copie avant tout nettoyage. |
 | Archive créée mais service en échec | Examiner les lignes de rétention après la création de l’archive. |
 | Aucune notification reçue | Vérifier le journal et l’activation de la supervision sans afficher l’URL secrète. |

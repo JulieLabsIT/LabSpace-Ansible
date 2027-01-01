@@ -14,7 +14,7 @@ ansible-playbook playbooks/postgresql.yml --syntax-check
 ansible-playbook playbooks/postgresql.yml --limit vps01 --list-hosts
 ```
 
-Si nécessaire, installe les collections avec `ansible-galaxy collection install -r requirements.yml`. Vérifie également que Python sur la cible dispose de `requests` pour les modules Docker. Dans `inventories/production/host_vars/<alias>.yml`, adapte les variables existantes sans les dupliquer.
+Si nécessaire, installe les collections avec `ansible-galaxy collection install -r requirements.yml`. Vérifie également que Python sur la cible dispose de `requests` pour les modules Docker. Dans `host_vars/<alias>.yml` à côté de [l’inventaire sélectionné](inventaire.md#gestion-des-inventaires-privés-avec-git-worktrees), adapte les variables existantes sans les dupliquer.
 
 ```yaml
 postgresql_manage: true
