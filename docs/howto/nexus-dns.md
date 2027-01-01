@@ -1,6 +1,6 @@
 # Configurer le DNS du réseau local sur Nexus
 
-[configure.yml](../../playbooks/configure.yml) contient deux blocs. Le premier cible `vps`. Le second applique `common` puis `dns` au groupe `lan`. **Garde `--limit nexus` pour intervenir uniquement sur Nexus.** Le tag `dns` sélectionne les tâches DNS, mais ne remplace pas la sélection de l’hôte.
+[configure.yml](../../playbooks/configure.yml) contient deux blocs. Le premier cible `vps`. Le second applique les rôles `common`, `users`, `ssh`, [`logging`](nexus-journald.md) et `dns` dans cet ordre au groupe `lan`. **Garde `--limit nexus` pour intervenir uniquement sur Nexus.** Ajoute `--tags dns` pour sélectionner les tâches DNS.
 
 ## 1. Préparer l’inventaire
 
@@ -30,6 +30,8 @@ dns_manage_resolver: false
 ```
 
 Remplace les adresses, le domaine et l’interface par tes valeurs. Choisis au moins un serveur amont joignable qui ne renvoie pas les requêtes vers Nexus. Les deux options de gestion sont désactivées dans les [valeurs par défaut](../../roles/dns/defaults/main.yml).
+
+Si tu appliques le bloc LAN complet, définis les comptes et leurs clés dans `users_accounts` pour que le rôle `users` les configure. Avant d’activer `ssh_hardening_enabled`, vérifie l’accès par clé dans une deuxième session et ajoute le compte de connexion à `ssh_allowed_users`.
 
 ## 2. Vérifier la cible et les prérequis
 

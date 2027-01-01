@@ -8,6 +8,11 @@ L'historique initial est consolidé à partir des travaux et résultats de tests
 
 ## [Non publié]
 
+### Ajouté
+
+- Gestion des comptes et du durcissement SSH dans le bloc `lan` de `configure.yml`.
+- Rôle facultatif `logging` pour le journal persistant de Nexus, avec limites d’espace, rotation et rétention configurables.
+
 ### Documentation
 
 - Actualisation du README, de la roadmap et du changelog après les validations Traefik et PostgreSQL.

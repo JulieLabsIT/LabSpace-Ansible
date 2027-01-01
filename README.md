@@ -45,7 +45,7 @@ Les services publics passent par Cloudflare et Traefik. PostgreSQL est isolé su
 
 ## Configuration de Nexus
 
-Le [guide DNS de Nexus](docs/howto/nexus-dns.md) décrit le bloc `lan` de `configure.yml`. Utilise `--limit nexus` pour isoler le serveur local et `--limit vps01` pour isoler Aegis. Sans limite, les deux groupes sont concernés.
+Le [guide DNS de Nexus](docs/howto/nexus-dns.md) décrit le bloc `lan` de `configure.yml`. Le [guide journald](docs/howto/nexus-journald.md) explique comment activer le stockage persistant des journaux. Utilise `--limit nexus` pour isoler le serveur local et `--limit vps01` pour isoler Aegis. Sans limite, les deux groupes sont concernés.
 
 ## État des rôles
 
@@ -57,6 +57,7 @@ Le [guide DNS de Nexus](docs/howto/nexus-dns.md) décrit le bloc `lan` de `confi
 | [firewall](roles/firewall/) | Politique UFW, filtrage IPv4/IPv6 et flux routés. | ✅ Validé V1 |
 | [hardening](roles/hardening/) | AppArmor et durcissement des paramètres du noyau. | ✅ Validé V1 |
 | [updates](roles/updates/) | Maintenance APT, mises à jour automatiques, Ubuntu Pro et Livepatch. | ✅ Validé V1 |
+| [logging](roles/logging/) | Journal système persistant et limites de stockage avec journald. | À valider sur Nexus |
 | [dns](roles/dns/) | DNS du LAN avec dnsmasq et gestion facultative du résolveur NetworkManager. | À valider sur Nexus |
 | [wireguard](roles/wireguard/) | Tunnel privé entre Aegis et Nexus et gestion du routage nécessaire. | ✅ Validé V1 |
 | [docker](roles/docker/) | Installation, configuration, sécurisation réseau et validation de Docker. | ✅ Validé V1 |
@@ -98,6 +99,7 @@ LabSpace-Ansible/
     ├── firewall/
     ├── hardening/
     ├── updates/
+    ├── logging/
     ├── dns/
     ├── wireguard/
     ├── docker/

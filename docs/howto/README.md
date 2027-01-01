@@ -1,6 +1,6 @@
-# Administrer les VPS avec Ansible
+# Administrer les serveurs LabSpace avec Ansible
 
-Exécute les commandes depuis la **racine du dépôt** pour utiliser [ansible.cfg](../../ansible.cfg). Ton poste de contrôle lit les fichiers du projet et se connecte aux VPS en SSH.
+Exécute les commandes depuis la **racine du dépôt** pour utiliser [ansible.cfg](../../ansible.cfg). Ton poste de contrôle lit les fichiers du projet et se connecte aux serveurs en SSH.
 
 1. [Préparer et configurer un premier VPS](premiere-execution.md) pour passer des vérifications locales au déploiement.
 2. [Ajouter un VPS et gérer les secrets](inventaire.md) pour adapter les comptes, les clés et les variables.
@@ -15,7 +15,8 @@ Exécute les commandes depuis la **racine du dépôt** pour utiliser [ansible.cf
 
 ## Réseau local
 
-[Configurer le DNS de Nexus](nexus-dns.md) pour déployer dnsmasq et tester le résolveur NetworkManager en ciblant uniquement le LAN.
+- [Configurer le DNS de Nexus](nexus-dns.md) pour déployer dnsmasq et tester le résolveur NetworkManager.
+- [Configurer la journalisation persistante sur Nexus](nexus-journald.md) pour appliquer les limites de rétention et vérifier le journal après redémarrage.
 
 ## Quel fichier modifier ?
 
