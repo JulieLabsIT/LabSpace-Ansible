@@ -54,6 +54,10 @@
       tags:
         - ssh
         
+    - role: logging
+      tags:
+        - logging    
+
     - role: dns
       tags:
         - dns

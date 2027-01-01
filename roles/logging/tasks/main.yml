@@ -1,0 +1,54 @@
+---
+- name: Configurer la journalisation système
+  when: logging_manage | bool
+  block:
+
+    - name: Vérifier la politique de journalisation
+      ansible.builtin.assert:
+        that:
+          - logging_system_max_use_mib | int > 0
+          - logging_system_keep_free_mib | int > 0
+          - logging_system_max_file_size_mib | int > 0
+          - >-
+            logging_system_max_file_size_mib | int
+            <= logging_system_max_use_mib | int
+          - logging_runtime_max_use_mib | int > 0
+          - logging_max_retention_days | int > 0
+          - logging_max_file_days | int > 0
+
+    - name: Créer le répertoire de configuration journald
+      ansible.builtin.file:
+        path: "{{ logging_journald_config_directory }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Vérifier le répertoire de configuration
+      ansible.builtin.stat:
+        path: "{{ logging_journald_config_directory }}"
+        follow: false
+      register: logging_config_directory_stat
+
+    - name: Déployer la politique de journalisation LabSpace
+      ansible.builtin.template:
+        src: 90-labspace-journald.conf.j2
+        dest: "{{ logging_journald_config_directory }}/90-labspace-journald.conf"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Appliquer la configuration journald
+      when: logging_config_directory_stat.stat.isdir | default(false)
+
+    - name: Appliquer les changements avant validation
+      ansible.builtin.meta: flush_handlers
+
+    - name: Vérifier le service journald
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - is-active
+          - systemd-journald.service
+      changed_when: false
+      when: not ansible_check_mode
+      

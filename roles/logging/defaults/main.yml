@@ -1,0 +1,13 @@
+---
+logging_manage: false
+
+logging_system_max_use_mib: 1024
+logging_system_keep_free_mib: 5120
+logging_system_max_file_size_mib: 64
+
+logging_runtime_max_use_mib: 128
+
+logging_max_retention_days: 30
+logging_max_file_days: 1
+
+logging_journald_config_directory: /etc/systemd/journald.conf.d
