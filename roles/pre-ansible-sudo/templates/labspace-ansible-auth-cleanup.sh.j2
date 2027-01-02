@@ -1,0 +1,51 @@
+#!/bin/sh
+# Managed by Ansible - LabSpace
+
+set -eu
+umask 077
+export LC_ALL=C
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Ce script doit être exécuté par root." >&2
+    exit 1
+fi
+
+if [ "$#" -ne 1 ]; then
+    echo "Usage : $0 UTILISATEUR" >&2
+    exit 2
+fi
+
+account="$1"
+
+case "$account" in
+    ''|root|*[!a-z0-9_-]*|[!a-z_]*)
+        echo "Compte utilisateur invalide." >&2
+        exit 2
+        ;;
+esac
+
+runtime_dir={{ pre_ansible_sudo_runtime_dir | quote }}
+policy_file="$runtime_dir/sudoers.ws.d/90-labspace-ansible-auth"
+
+# Synchroniser l'ouverture et la fermeture.
+exec 9>"$runtime_dir/session.lock"
+/usr/bin/flock -x 9
+
+# Retirer la politique temporaire en priorité.
+rm -f -- "$policy_file"
+
+# Vérifier le compte avant l'invalidation du cache.
+uid="$(id -u -- "$account")"
+
+if [ "$uid" -eq 0 ]; then
+    echo "L'invalidation du cache root est interdite." >&2
+    exit 2
+fi
+
+# Invalider les informations d'authentification.
+unset SSH_AUTH_SOCK
+cd /
+
+/usr/sbin/runuser -u "$account" -- /usr/bin/sudo.ws -K
+
+printf 'LabSpace : session Ansible de %s fermée.\n' "$account"

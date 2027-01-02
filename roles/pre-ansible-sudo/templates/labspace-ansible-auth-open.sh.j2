@@ -1,0 +1,123 @@
+#!/bin/sh
+# Managed by Ansible - LabSpace
+
+set -eu
+umask 077
+export LC_ALL=C
+
+fail() {
+    printf 'LabSpace : %s\n' "$*" >&2
+    exit 1
+}
+
+[ "$(id -u)" -eq 0 ] || fail "Exécution réservée à root."
+[ "$#" -eq 3 ] || fail "Usage : $0 UTILISATEUR CACHE_MIN SESSION_SEC"
+
+account="$1"
+cache="$2"
+duration="$3"
+
+case "$account" in
+    ''|root|*[!a-z0-9_-]*|[!a-z_]*)
+        fail "Compte utilisateur invalide."
+        ;;
+esac
+
+case "$cache" in
+    ''|*[!0-9]*) fail "Durée du cache invalide." ;;
+esac
+
+case "$duration" in
+    ''|*[!0-9]*) fail "Durée de session invalide." ;;
+esac
+
+[ "$cache" -ge 1 ] && [ "$cache" -le 5 ] \
+    || fail "Le cache doit durer entre 1 et 5 minutes."
+
+[ "$duration" -ge 30 ] && [ "$duration" -le 3600 ] \
+    || fail "La session doit durer entre 30 et 3600 secondes."
+
+[ "$(id -u -- "$account")" -ne 0 ] \
+    || fail "Le compte root est interdit."
+
+runtime_dir={{ pre_ansible_sudo_runtime_dir | quote }}
+sudoers_path={{ pre_ansible_sudo_policy_path | quote }}
+policy_file="$runtime_dir/sudoers.ws.d/90-labspace-ansible-auth"
+unit="labspace-ansible-auth-expiry"
+
+# Verrouiller la session pendant sa préparation.
+exec 9>"$runtime_dir/session.lock"
+/usr/bin/flock -x 9
+
+# Ne jamais prolonger implicitement une session existante.
+[ ! -e "$policy_file" ] && [ ! -L "$policy_file" ] \
+    || fail "Une politique temporaire existe déjà."
+
+if systemctl is-active --quiet "$unit.timer" "$unit.service"; then
+    fail "Une session est déjà programmée."
+fi
+
+# Vérifier la politique classique.
+effective="$(/usr/bin/sudo.ws -V)"
+
+printf '%s\n' "$effective" |
+    grep -Fxq "Sudoers path: $sudoers_path" \
+    || fail "La politique sudo classique est incorrecte."
+
+# Invalider les anciens tickets avant l'ouverture.
+unset SSH_AUTH_SOCK
+cd /
+
+/usr/sbin/runuser -u "$account" -- /usr/bin/sudo.ws -K
+
+# Préparer une politique non encore active.
+candidate="$(mktemp "$runtime_dir/.sudoers.XXXXXX")"
+published=0
+
+rollback() {
+    rc=$?
+    trap - EXIT
+
+    rm -f -- "$candidate" || :
+
+    if [ "$rc" -ne 0 ] && [ "$published" -eq 1 ]; then
+        rm -f -- "$policy_file"
+        /usr/sbin/runuser -u "$account" -- /usr/bin/sudo.ws -K || :
+    fi
+
+    exit "$rc"
+}
+
+trap rollback EXIT
+trap 'exit 1' HUP INT TERM
+
+printf 'Defaults:%s env_keep += "SSH_AUTH_SOCK"\n' \
+    "$account" > "$candidate"
+
+printf 'Defaults:%s timestamp_type=global,timestamp_timeout=%s\n' \
+    "$account" "$cache" >> "$candidate"
+
+chown root:root "$candidate"
+chmod 0440 "$candidate"
+
+/usr/sbin/visudo.ws -c -f "$candidate"
+
+# Programmer la fermeture avant toute activation.
+systemd-run \
+    --unit="$unit" \
+    --on-active="${duration}s" \
+    --timer-property=AccuracySec=1s \
+    --timer-property=RemainAfterElapse=no \
+    --property=Type=oneshot \
+    /usr/local/sbin/labspace-ansible-auth-cleanup "$account"
+
+systemctl is-active --quiet "$unit.timer"
+
+# Publier atomiquement la politique temporaire.
+published=1
+mv -T -- "$candidate" "$policy_file"
+
+/usr/sbin/visudo.ws -c -f "$sudoers_path"
+systemctl is-active --quiet "$unit.timer"
+
+printf 'LabSpace : session Ansible de %s ouverte.\n' "$account"

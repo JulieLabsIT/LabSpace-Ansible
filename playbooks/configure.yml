@@ -38,8 +38,20 @@
 
 - name: LabSpace - Configuration des serveurs LAN
   hosts: lan
-  gather_facts: true
+  gather_facts: false
   become: true
+
+  pre_tasks:
+    - name: Prévalider la session d'administration
+      ansible.builtin.import_tasks: tasks/check-ansible-sudo.yml
+      when: (ansible_become_exe | default('sudo')) == '/usr/bin/sudo.ws'
+      tags:
+        - always
+
+    - name: Collecter les informations système
+      ansible.builtin.gather_facts:
+      tags:
+        - always
 
   roles:
     - role: common

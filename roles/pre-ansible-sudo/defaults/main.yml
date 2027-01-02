@@ -1,0 +1,19 @@
+---
+# Autoriser explicitement l'ouverture d'une session
+# temporaire d'administration Ansible.
+pre_ansible_sudo_enabled: false
+
+# Répertoire volatile de la session Ansible.
+pre_ansible_sudo_runtime_dir: /run/labspace-ansible-auth
+
+# Politique dédiée à sudo classique.
+pre_ansible_sudo_policy_path: /etc/sudoers.labspace-ansible
+
+# Durée maximale d'inactivité du cache, en minutes.
+pre_ansible_sudo_cache_timeout: 2
+
+# Durée maximale de la session, en secondes.
+pre_ansible_sudo_session_duration: 300
+
+# Ouvrir réellement la fenêtre d'administration.
+pre_ansible_sudo_open_session: false

@@ -1,28 +1,15 @@
-## Feuille de route — Session d'administration Ansible
+# Rôle sudo — PAM-RSSH
 
-L'authentification privilégiée d'Ansible doit fonctionner
-dans une fenêtre temporaire d'administration.
+Le rôle installe une bibliothèque PAM-RSSH versionnée, prépare les clés publiques autorisées pour chaque compte et peut ajouter le module à la pile PAM de sudo. Le précontrôle réserve ce déploiement aux hôtes du groupe `lan` de la famille Debian, hors du groupe `vps`, sur une architecture correspondant à l'artefact.
 
-### Phase 1 — Préparation
+| Variable | Effet |
+| --- | --- |
+| `sudo_pam_rssh_enabled` | Active les contrôles, l'installation du module et la configuration des clés. Désactivée par défaut. |
+| `sudo_pam_rssh_activate` | Ajoute le module à `/etc/pam.d/sudo` avant `common-auth` lorsque le rôle est activé. Désactivée par défaut. |
+| `sudo_pam_rssh_artifact`, `sudo_pam_rssh_sha256` | Chemin absolu du fichier sur le contrôleur et empreinte attendue au format hexadécimal minuscule. |
+| `sudo_pam_rssh_version`, `sudo_pam_rssh_architecture` | Version et architecture de la bibliothèque. Les valeurs par défaut sont `"4"` et `x86_64`. |
+| `sudo_pam_rssh_accounts` | Comptes et clés publiques dédiées à l'authentification sudo. |
 
-- Authentification initiale avec BECOME password.
-- Activation du service labspace-ansible-auth.
-- Génération et validation du fichier sudoers temporaire.
-- Programmation de l'expiration automatique.
+Le retour à `false` des options suspend les interventions correspondantes du rôle. Pour restaurer une configuration PAM déjà modifiée, utilise la sauvegarde du fichier et vérifie l'élévation depuis un accès d'administration indépendant.
 
-### Phase 2 — Déploiement
-
-- Authentification SSH avec la YubiKey.
-- Authentification sudo par PAM-RSSH.
-- Exécution des playbooks sans BECOME password.
-- Réutilisation temporaire du cache d'authentification.
-
-### Phase 3 — Fermeture
-
-- Arrêt du service labspace-ansible-auth.
-- Suppression du fichier sudoers temporaire.
-- Invalidation du cache sudo.
-- Retour à la politique d'authentification normale.
-
-La fermeture doit également être garantie en cas
-d'échec du déploiement, de déconnexion ou de redémarrage.
+L'essai local sur Aetherion v2 a été consigné comme fonctionnel pour PAM-RSSH. Le [guide de session sudo Ansible](../../docs/howto/session-sudo-ansible.md) décrit le rôle complémentaire `pre-ansible-sudo`. La [roadmap](../../ROADMAP.md#phase-7--aetherion-v2) suit la validation de la chaîne et le futur découpage des playbooks.

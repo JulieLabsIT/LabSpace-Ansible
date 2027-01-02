@@ -1,0 +1,13 @@
+---
+- name: LabSpace - Préparation de la session Ansible
+  hosts: lan
+  gather_facts: true
+  become: true
+  become_method: sudo
+
+  vars:
+    ansible_become_exe: /usr/bin/sudo
+
+  roles:
+    - role: pre-ansible-sudo
+    

@@ -1,0 +1,23 @@
+---
+- name: Exécuter les contrôles préalables
+  ansible.builtin.import_tasks: preflight.yml
+  when: pre_ansible_sudo_enabled | bool
+
+- name: Préparer l'environnement d'administration
+  ansible.builtin.import_tasks: prepare.yml
+  when: pre_ansible_sudo_enabled | bool
+
+- name: Préparer les mécanismes de sécurité
+  ansible.builtin.import_tasks: safety.yml
+  when: pre_ansible_sudo_enabled | bool
+
+- name: Configurer la politique sudo dédiée
+  ansible.builtin.import_tasks: policy.yml
+  when: pre_ansible_sudo_enabled | bool
+
+- name: Activer la session temporaire
+  ansible.builtin.import_tasks: activate.yml
+  when:
+    - pre_ansible_sudo_enabled | bool
+    - pre_ansible_sudo_open_session | bool
+    

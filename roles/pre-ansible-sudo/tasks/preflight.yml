@@ -1,0 +1,67 @@
+---
+- name: Vérifier la compatibilité du système
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname in (groups['lan'] | default([]))
+      - inventory_hostname not in (groups['vps'] | default([]))
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['distribution_version'] is match('^26[.]04([.]|$)')
+      - ansible_facts['service_mgr'] == 'systemd'
+      - ansible_user is defined
+      - ansible_user != 'root'
+    fail_msg: "Ce système ne peut pas utiliser la session Ansible temporaire."
+    success_msg: "Le système est compatible."
+
+- name: Examiner la configuration de sudo classique
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/sudo.ws
+      - -V
+  environment:
+    LC_ALL: C
+  register: pre_ansible_sudo_version
+  changed_when: false
+  check_mode: false
+
+- name: Vérifier les configurations sudoers existantes
+  ansible.builtin.command:
+    argv:
+      - "{{ item }}"
+      - -c
+  loop:
+    - /usr/sbin/visudo
+    - /usr/sbin/visudo.ws
+  changed_when: false
+  check_mode: false
+
+- name: Afficher la configuration sudo classique
+  ansible.builtin.debug:
+    msg: >-
+      {{ pre_ansible_sudo_version.stdout_lines
+         | select('match', '^(Sudoers path:|Authentication timestamp timeout:|Type of authentication timestamp record:)')
+         | list }}
+
+- name: Vérifier les paramètres de la session temporaire
+  ansible.builtin.assert:
+    that:
+      - pre_ansible_sudo_runtime_dir == '/run/labspace-ansible-auth'
+      - pre_ansible_sudo_policy_path == '/etc/sudoers.labspace-ansible'
+      - pre_ansible_sudo_cache_timeout is integer
+      - pre_ansible_sudo_cache_timeout >= 1
+      - pre_ansible_sudo_cache_timeout <= 5
+      - pre_ansible_sudo_session_duration is integer
+      - pre_ansible_sudo_session_duration >= 30
+      - pre_ansible_sudo_session_duration <= 3600
+    fail_msg: "Paramètres de session temporaire invalides."
+
+- name: Examiner la politique temporaire existante
+  ansible.builtin.stat:
+    path: "{{ pre_ansible_sudo_runtime_dir }}/sudoers.ws.d/90-labspace-ansible-auth"
+    follow: false
+  register: pre_ansible_sudo_existing_policy
+
+- name: Vérifier l'absence de session existante
+  ansible.builtin.assert:
+    that:
+      - not pre_ansible_sudo_existing_policy.stat.exists
+    fail_msg: "Une session existe déjà. Fermez-la avant de poursuivre."

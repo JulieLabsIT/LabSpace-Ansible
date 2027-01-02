@@ -1,0 +1,81 @@
+---
+- name: Valider la politique sudo dédiée avant son activation
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/visudo.ws
+      - -c
+      - -f
+      - "{{ pre_ansible_sudo_policy_path }}"
+  changed_when: false
+  when: not ansible_check_mode
+  
+- name: Lire la configuration sudo actuelle
+  ansible.builtin.slurp:
+    src: /etc/sudo.conf
+  register: pre_ansible_sudo_conf
+
+- name: Vérifier l'absence de plugins sudo non gérés
+  ansible.builtin.assert:
+    that:
+      - >-
+        (pre_ansible_sudo_conf.content | b64decode |
+        regex_replace('(?ms)^# BEGIN LABSPACE ANSIBLE SUDO\n.*?^# END LABSPACE ANSIBLE SUDO\n?', '') |
+        regex_findall('(?im)^[ \t]*Plugin[ \t]+') |
+        length) == 0
+    fail_msg: "Une configuration sudo personnalisée existe déjà."
+
+- name: Configurer la politique dédiée à sudo classique
+  block:
+    - name: Définir les plugins sudo classique
+      ansible.builtin.blockinfile:
+        path: /etc/sudo.conf
+        marker: "# {mark} LABSPACE ANSIBLE SUDO"
+        prepend_newline: true
+        append_newline: true
+        block: |
+          Plugin sudoers_audit sudoers.so sudoers_file={{ pre_ansible_sudo_policy_path }}
+          Plugin sudoers_policy sudoers.so
+          Plugin sudoers_io sudoers.so
+        backup: true
+        create: false
+      register: pre_ansible_sudo_conf_edit
+
+    - name: Vérifier le chemin sudoers effectivement utilisé
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/sudo.ws
+          - -V
+      environment:
+        LC_ALL: C
+      register: pre_ansible_sudo_effective
+      changed_when: false
+      failed_when: >-
+        pre_ansible_sudo_effective.rc != 0 or
+        ('Sudoers path: ' ~ pre_ansible_sudo_policy_path)
+        not in pre_ansible_sudo_effective.stdout_lines
+      when: not ansible_check_mode
+
+    - name: Valider les deux politiques sudo
+      ansible.builtin.command:
+        argv: "{{ item }}"
+      loop:
+        - ['/usr/sbin/visudo', '-c']
+        - ['/usr/sbin/visudo.ws', '-c', '-f', '{{ pre_ansible_sudo_policy_path }}']
+      changed_when: false
+      when: not ansible_check_mode
+
+  rescue:
+    - name: Restaurer la configuration sudo précédente
+      ansible.builtin.copy:
+        src: "{{ pre_ansible_sudo_conf_edit.backup_file }}"
+        dest: /etc/sudo.conf
+        remote_src: true
+        mode: preserve
+      when:
+        - not ansible_check_mode
+        - pre_ansible_sudo_conf_edit is defined
+        - pre_ansible_sudo_conf_edit.backup_file is defined
+
+    - name: Interrompre la préparation
+      ansible.builtin.fail:
+        msg: "La configuration sudo classique n'a pas été validée."

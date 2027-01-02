@@ -1,0 +1,41 @@
+---
+- name: Créer le répertoire temporaire d'administration
+  ansible.builtin.file:
+    path: "{{ pre_ansible_sudo_runtime_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Créer le répertoire temporaire des politiques sudoers
+  ansible.builtin.file:
+    path: "{{ pre_ansible_sudo_runtime_dir }}/sudoers.ws.d"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Préparer la politique sudo dédiée à Ansible
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible - LabSpace
+      @include /etc/sudoers
+      @includedir {{ pre_ansible_sudo_runtime_dir }}/sudoers.ws.d
+    dest: "{{ pre_ansible_sudo_policy_path }}"
+    owner: root
+    group: root
+    mode: '0440'
+    validate: '/usr/sbin/visudo.ws -c -f %s'
+    backup: true
+
+- name: Préparer la recréation des répertoires au démarrage
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible - LabSpace
+      d {{ pre_ansible_sudo_runtime_dir }} 0700 root root -
+      d {{ pre_ansible_sudo_runtime_dir }}/sudoers.ws.d 0700 root root -
+    dest: /etc/tmpfiles.d/labspace-ansible-auth.conf
+    owner: root
+    group: root
+    mode: '0644'
+    validate: '/usr/bin/systemd-tmpfiles --create --dry-run %s'

@@ -15,6 +15,7 @@ Exécute les commandes depuis la **racine du dépôt** pour utiliser [ansible.cf
 
 ## Réseau local
 
+- [Utiliser une session sudo temporaire sur Aetherion v2](session-sudo-ansible.md) pour préparer et vérifier l'élévation Ansible avec PAM-RSSH.
 - [Configurer le DNS de Nexus](nexus-dns.md) pour déployer dnsmasq et tester le résolveur NetworkManager.
 - [Configurer la journalisation persistante sur Nexus](nexus-journald.md) pour appliquer les limites de rétention et vérifier le journal après redémarrage.
 

@@ -1,0 +1,19 @@
+---
+- name: Déployer le script de fermeture de session Ansible
+  ansible.builtin.template:
+    src: labspace-ansible-auth-cleanup.sh.j2
+    dest: /usr/local/sbin/labspace-ansible-auth-cleanup
+    owner: root
+    group: root
+    mode: '0750'
+    validate: '/bin/sh -n %s'
+
+- name: Déployer le script d'ouverture de session Ansible
+  ansible.builtin.template:
+    src: labspace-ansible-auth-open.sh.j2
+    dest: /usr/local/sbin/labspace-ansible-auth-open
+    owner: root
+    group: root
+    mode: '0750'
+    validate: '/bin/sh -n %s'
+    

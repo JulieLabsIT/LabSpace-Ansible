@@ -1,0 +1,26 @@
+---
+- name: Ouvrir la session temporaire Ansible
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/timeout
+      - --signal=TERM
+      - --kill-after=5s
+      - 30s
+      - /usr/local/sbin/labspace-ansible-auth-open
+      - "{{ ansible_user }}"
+      - "{{ pre_ansible_sudo_cache_timeout | string }}"
+      - "{{ pre_ansible_sudo_session_duration | string }}"
+  register: pre_ansible_sudo_open_result
+  changed_when: pre_ansible_sudo_open_result.rc == 0
+  when: not ansible_check_mode
+
+- name: Afficher le résultat de l'ouverture
+  ansible.builtin.debug:
+    var: pre_ansible_sudo_open_result.stdout_lines
+  when: not ansible_check_mode
+
+- name: Informer de l'ouverture simulée
+  ansible.builtin.debug:
+    msg: "La session Ansible serait ouverte pour {{ pre_ansible_sudo_session_duration }} secondes."
+  when: ansible_check_mode
+  

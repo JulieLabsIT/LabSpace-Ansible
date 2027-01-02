@@ -1,0 +1,65 @@
+---
+- name: Vérifier l'état du minuteur d'administration
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/systemctl
+      - show
+      - --property=SubState
+      - --value
+      - labspace-ansible-auth-expiry.timer
+  become: false
+  register: labspace_auth_timer
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Vérifier que la session Ansible est disponible
+  ansible.builtin.assert:
+    that:
+      - labspace_auth_timer.rc == 0
+      - labspace_auth_timer.stdout | trim == 'waiting'
+    fail_msg: >-
+      La session d'administration Ansible est absente ou expirée.
+      Relancez playbooks/pre-ansible-sudo.yml.
+
+- name: Initialiser ou réutiliser l'authentification sudo
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/id
+      - -u
+  become: true
+  register: labspace_auth_initial
+  changed_when: false
+  check_mode: false
+  failed_when: >-
+    labspace_auth_initial.rc != 0 or
+    labspace_auth_initial.stdout | trim != '0'
+
+- name: Vérifier la réutilisation du cache sudo
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/sudo.ws
+      - -n
+      - /usr/bin/id
+      - -u
+  become: false
+  register: labspace_auth_cache
+  changed_when: false
+  check_mode: false
+  failed_when: >-
+    labspace_auth_cache.rc != 0 or
+    labspace_auth_cache.stdout | trim != '0'
+
+- name: Vérifier que le minuteur est toujours actif
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/systemctl
+      - is-active
+      - labspace-ansible-auth-expiry.timer
+  become: false
+  changed_when: false
+  check_mode: false
+
+- name: Confirmer la disponibilité du cache sudo
+  ansible.builtin.debug:
+    msg: "La session Ansible et le cache sudo sont opérationnels."
