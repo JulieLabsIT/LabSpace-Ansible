@@ -4,7 +4,7 @@ Le rôle prépare un hôte Docker. Il installe Docker Engine, sa ligne de comman
 
 ## 1. Préparer l’hôte
 
-Dans le [playbook de configuration](../../playbooks/configure.yml), seul le bloc `vps` inclut Docker. Le dépôt APT par défaut vise **Ubuntu**. Le contrôle de la famille Debian du rôle `common` ne suffit donc pas à confirmer que ce dépôt convient à la cible.
+Le [playbook de configuration](../../playbooks/configure.yml) inclut Docker dans les blocs `vps` et `lan`. Sur les deux périmètres, `docker_manage: true` active la gestion. Le dépôt APT par défaut vise **Ubuntu**. Vérifie sa compatibilité avec la distribution et la version de la cible. Les commandes de ce guide ciblent le VPS `vps01`.
 
 Sur le VPS, relève les noms des interfaces et les routes existantes avant de choisir les réseaux Docker.
 

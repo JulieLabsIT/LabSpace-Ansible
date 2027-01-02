@@ -69,6 +69,21 @@
     - role: ssh
       tags:
         - ssh
+
+    - role: firewall
+      tags:
+        - firewall
+
+    - role: hardening
+      tags:
+        - hardening
+
+    - role: updates
+      when:
+        - ansible_facts['distribution'] == 'Ubuntu'
+        - updates_manage | default(false) | bool
+      tags:
+        - updates
         
     - role: logging
       tags:
@@ -78,3 +93,6 @@
       tags:
         - dns
         
+    - role: docker
+      tags:
+        - docker
