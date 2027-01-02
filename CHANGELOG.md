@@ -10,8 +10,23 @@ Les mentions « V1 » correspondent à la validation fonctionnelle des rôles et
 
 ## [Non publié]
 
+### Ajouté
+
+- Rôle LAN `sudo` pour installer PAM-RSSH V4 à partir d'un artefact vérifié et activer son intégration à sudo sur demande.
+- Playbook `pre-ansible-sudo.yml` pour préparer et ouvrir une session sudo temporaire sur Ubuntu 26.04, avec expiration programmée par systemd.
+- Prévalidation de la session et du cache sudo avant la collecte des faits dans le bloc LAN de `configure.yml` lorsque l'hôte utilise `/usr/bin/sudo.ws`.
+
+### Modifié
+
+- Ajout de `firewall`, `hardening`, `updates` et `docker` au bloc LAN selon les réglages de l'hôte. Dans ce bloc, `updates` est réservé aux cibles Ubuntu et requiert `updates_manage: true`.
+
+### Corrigé
+
+- Construction des règles de filtrage Docker IPv4 lorsque la liste d'exceptions est vide.
+
 ### Documentation
 
+- Décrire la session sudo temporaire et suivre les validations restantes d'Aetherion v2 dans la roadmap.
 - Documenter la sélection d’un inventaire privé avec Git worktrees et utiliser la même source dans les guides de déploiement.
 - Préciser l’état de validation du verrou partagé dans le guide de restauration PostgreSQL.
 

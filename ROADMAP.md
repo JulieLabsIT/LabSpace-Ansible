@@ -29,7 +29,7 @@ Les priorités actuelles sont les suivantes :
 | Ordre | Chantier | État |
 | --- | --- | --- |
 | 1 | Nexus v2 — DNS et passerelle réseau | ✅ Fonctionnel |
-| 2 | Préparation d'Aetherion v2 | 🔄 Prochaine priorité |
+| 2 | Préparation d'Aetherion v2 | 🔄 En cours |
 | 3 | Migration d'Aetherion v1 vers Aetherion v2 | ⏳ À réaliser |
 | 4 | Finalisation de l'infrastructure Aegis | ⏸️ En attente |
 | 5 | Reprise du développement d'ElpisDD | ⏸️ En attente |
@@ -158,7 +158,7 @@ Les améliorations documentaires restantes ne bloquent pas les autres phases.
 - [x] Documenter l'installation, le filtrage et les contrôles dans un guide pratique.
 - [ ] Finaliser la documentation spécifique du rôle Docker.
 - [ ] Définir la politique de mise à niveau et la stratégie de versions des paquets Docker.
-- [ ] Corriger et valider le traitement d'une liste vide d'exceptions IPv4 si nécessaire.
+- [ ] Valider le filtrage Docker avec une liste vide d'exceptions IPv4. La construction des règles traite déjà ce cas dans le rôle.
 - [ ] Adapter et valider les politiques Docker pour les serveurs internes.
 - [ ] Déployer et valider le rôle Docker sur Aetherion v2.
 
@@ -322,7 +322,7 @@ Ce critère est atteint pour les besoins actuels de LabSpace.
 
 ## Phase 7 — Aetherion v2
 
-**État : prochaine priorité opérationnelle**
+**État : préparation en cours, migration à valider**
 
 Aetherion v2 doit remplacer progressivement l'environnement de développement hébergé dans la machine virtuelle Aetherion v1.
 
@@ -356,6 +356,16 @@ L'objectif est de disposer d'un serveur physique dédié, indépendant de la dis
 - [ ] Configurer les mises à jour automatiques.
 - [ ] Adapter le durcissement système aux besoins du développement.
 - [ ] Vérifier l'idempotence des rôles appliqués.
+
+#### Session d'administration Ansible
+
+Le chantier ajoute la préparation d'une session sudo temporaire pour les hôtes LAN sous Ubuntu 26.04 et sa prévalidation dans `configure.yml`. [Procédure et état des essais](docs/howto/session-sudo-ansible.md).
+
+- [ ] Valider la chaîne complète sur Aetherion v2, de l'ouverture à la réutilisation du cache.
+- [ ] Vérifier le retrait de la politique temporaire et l'invalidation du cache après expiration, échec de déploiement, déconnexion et redémarrage.
+- [ ] Créer `pre-configure.yml` pour séparer la préparation initiale (`common`, `users`, `sudo` au minimum) de la configuration des services, en adaptant les périmètres LAN et VPS.
+- [ ] Prévoir une fermeture explicite avec `post-ansible-sudo.yml`.
+- [ ] Valider la chaîne sur un système vierge et documenter la reprise après échec.
 
 ### 7.3 — Environnement Docker
 

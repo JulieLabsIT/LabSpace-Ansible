@@ -6,7 +6,7 @@ LabSpace Ansible centralise la configuration des serveurs et équipements de Lab
 
 Le projet prend progressivement en charge une infrastructure hétérogène composée de serveurs Ubuntu, Debian, de machines virtuelles, de serveurs physiques et d'équipements ARM64.
 
-> **État du projet — 1er janvier 2027 :** le socle système, réseau et Docker est validé en V1 sur Aegis. Traefik, la page de maintenance publique et PostgreSQL 18 sont opérationnels. Nexus v2, basé sur un Raspberry Pi 5, est fonctionnel et intégré à Ansible pour la résolution DNS locale, la journalisation persistante et le réseau privé WireGuard. La priorité opérationnelle est désormais la préparation d'Aetherion v2 et la migration de l'environnement de développement.
+> **État du projet.** Le socle système, réseau et Docker est validé en V1 sur Aegis. Traefik, la page de maintenance publique et PostgreSQL 18 sont opérationnels. Nexus v2 assure le DNS local, la journalisation persistante et la passerelle WireGuard. La préparation d'Aetherion v2 est en cours. Le chantier couvre la session sudo temporaire et l'extension du bloc LAN avant la migration de l'environnement de développement.
 
 [Guides pratiques](docs/howto/README.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
@@ -15,7 +15,7 @@ Le projet prend progressivement en charge une infrastructure hétérogène compo
 | Machine | Identifiant Ansible | Système | Fonction | État |
 | --- | --- | --- | --- | --- |
 | Aetherion v1 | Contrôleur Ansible | Ubuntu | Administration et hébergement local de l'environnement de développement. | Opérationnel, à migrer |
-| Aetherion v2 | À définir | À confirmer | Serveur physique dédié au développement et aux services internes. | À préparer |
+| Aetherion v2 | À confirmer dans l'inventaire | Ubuntu 26.04 ciblé pour la session sudo temporaire | Serveur physique dédié au développement et aux services internes. | En préparation |
 | Aegis | `vps01` | Ubuntu 26.04 LTS | VPS destiné à l'hébergement des services publics. | Opérationnel |
 | Nexus v2 | `nexus` | Raspberry Pi OS Lite 64 bits, Debian 13 | DNS local et passerelle WireGuard entre Aegis et le réseau LabSpace. | Opérationnel |
 
@@ -23,7 +23,7 @@ Le projet prend progressivement en charge une infrastructure hétérogène compo
 flowchart LR
     subgraph LAN["Réseau local LabSpace"]
         A["Aetherion v1<br/>Contrôleur Ansible"]
-        A2["Aetherion v2<br/>Futur serveur dédié"]
+        A2["Aetherion v2<br/>Serveur dédié en préparation"]
         N["Nexus v2<br/>DNS / Passerelle WireGuard"]
         L["Clients du LAN"]
 
@@ -99,6 +99,8 @@ Sans limitation explicite, les deux groupes sont concernés par son exécution. 
 | [common](roles/common/) | Configuration et prérequis communs du système. | ✅ Validé V1 |
 | [users](roles/users/) | Utilisateurs, groupes et privilèges. | ✅ Validé V1 |
 | [ssh](roles/ssh/) | Sécurisation d'OpenSSH et accès par clé. | ✅ Validé V1 |
+| [sudo](roles/sudo/) | Installation et activation facultatives de PAM-RSSH pour sudo. | 🧪 Essai sur Aetherion v2 |
+| [pre-ansible-sudo](docs/howto/session-sudo-ansible.md) | Préparation et ouverture facultatives d'une session sudo temporaire. | 🧪 Validation de la chaîne à compléter |
 | [firewall](roles/firewall/) | Politique UFW, filtrage IPv4/IPv6 et flux routés. | ✅ Validé V1 |
 | [hardening](roles/hardening/) | AppArmor et durcissement des paramètres du noyau. | ✅ Validé V1 sur Aegis |
 | [updates](roles/updates/) | Maintenance APT, mises à jour automatiques, Ubuntu Pro et Livepatch. | ✅ Validé V1 sur Aegis |
@@ -108,8 +110,6 @@ Sans limitation explicite, les deux groupes sont concernés par son exécution. 
 | [docker](roles/docker/) | Installation, configuration, sécurisation réseau et validation de Docker. | ✅ Validé V1 sur Aegis |
 | `bootstrap` | Initialisation automatisée d'une installation vierge. | ⏳ À finaliser |
 | `audit` | Audit système, réseau, sécurité et conformité. | ⏳ À développer |
-
-**Avancement du socle : 10 rôles sur 12 fonctionnellement validés.**
 
 ### Services applicatifs
 
@@ -143,6 +143,7 @@ LabSpace-Ansible/
 │   └── staging/
 ├── playbooks/
 │   ├── preflight.yml
+│   ├── pre-ansible-sudo.yml
 │   ├── configure.yml
 │   ├── wireguard.yml
 │   ├── wireguard-return.yml
@@ -154,6 +155,8 @@ LabSpace-Ansible/
 └── roles/
     ├── common/
     ├── users/
+    ├── sudo/
+    ├── pre-ansible-sudo/
     ├── ssh/
     ├── firewall/
     ├── hardening/
@@ -351,23 +354,7 @@ Son rôle principal est de fournir les services réseau nécessaires au fonction
 
 ### Périmètre Ansible
 
-Le bloc `lan` du playbook `configure.yml` applique les rôles suivants :
-
-| Ordre | Rôle |
-| --- | --- |
-| 1 | `common` |
-| 2 | `users` |
-| 3 | `ssh` |
-| 4 | `logging` |
-| 5 | `dns` |
-
-Le pare-feu et le tunnel sont gérés séparément par `wireguard.yml`.
-
-La préparation initiale du système, la configuration de l'adresse statique et la désactivation du Wi-Fi ne sont pas encore automatisées par ce playbook.
-
-Les rôles `updates` et `hardening` ne sont pas actuellement inclus dans le bloc LAN. Leur intégration éventuelle devra tenir compte des particularités de la distribution et des besoins de l'équipement.
-
-En particulier, le rôle `updates` utilise actuellement le client Ubuntu Pro dans sa liste de paquets par défaut et ne doit pas être appliqué tel quel à Debian.
+Les validations sur Nexus couvrent notamment les comptes, SSH, la journalisation et le DNS dans le bloc LAN. Le playbook `wireguard.yml` prépare le pare-feu pour le tunnel et configure WireGuard. L'adresse statique et la désactivation du Wi-Fi relèvent de la préparation manuelle du système.
 
 ### Contrôles fonctionnels
 
@@ -401,6 +388,23 @@ Consulter les guides :
 - [Configurer le DNS de Nexus](docs/howto/nexus-dns.md)
 - [Configurer la journalisation persistante](docs/howto/nexus-journald.md)
 - [Configurer le réseau privé WireGuard](docs/howto/wireguard.md)
+
+## Aetherion v2
+
+Le bloc `lan` de `configure.yml` appelle les rôles dans l'ordre suivant. La session d'administration est prévalidée avant la collecte des faits quand `ansible_become_exe` vaut `/usr/bin/sudo.ws`.
+
+| Ordre | Rôle | Condition de gestion |
+| --- | --- | --- |
+| 1–2 | `common`, `users` | Paramètres propres à chaque rôle. |
+| 3 | `sudo` | Installation de PAM-RSSH avec `sudo_pam_rssh_enabled`, activation PAM avec `sudo_pam_rssh_activate` en complément. |
+| 4 | `ssh` | Paramètres du rôle SSH. |
+| 5 | `firewall` | `firewall_manage: true`. |
+| 6 | `hardening` | `hardening_enabled: true`. |
+| 7 | `updates` | Ubuntu avec `updates_manage: true`. Les paquets par défaut incluent le client Ubuntu Pro. |
+| 8–9 | `logging`, `dns` | Paramètres propres à chaque rôle. |
+| 10 | `docker` | `docker_manage: true` et dépôt APT adapté à la cible. |
+
+La [procédure de session sudo Ansible](docs/howto/session-sudo-ansible.md) décrit les prérequis, l'ouverture et l'expiration. Les paramètres de ces rôles se règlent pour l'alias concerné dans l'inventaire sélectionné.
 
 ## Sécurité et maintenance
 
