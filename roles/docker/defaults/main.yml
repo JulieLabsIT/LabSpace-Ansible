@@ -86,8 +86,12 @@ docker_firewall_expected_rules:
   iptables: >-
     {{
       docker_firewall_rule_prefix
-      + (docker_firewall_ipv4_allow_rules.splitlines()
-         | reject('equalto', '') | list)
+      + (
+          (docker_firewall_ipv4_allow_rules.splitlines()
+           | reject('equalto', '') | list)
+          if docker_firewall_ipv4_exceptions | length > 0
+          else []
+        )
       + (docker_firewall_drop_rules.splitlines()
          | reject('equalto', '') | list)
     }}
